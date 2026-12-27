@@ -1,0 +1,21 @@
+[workspace]
+members = ["crates/protocol", "crates/native", "crates/view"]
+default-members = ["crates/native", "crates/protocol"]
+exclude = ["labs/compat", "labs/history"]
+resolver = "3"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+
+[workspace.dependencies]
+history-protocol = { path = "crates/protocol" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rustgit_client = { package = "ghostygit", git = "https://github.com/mir-stream/GhostyGit.git", rev = "bc9c3a2d63d1e4b7eaed69e7a43aa93ca29f375b", default-features = false }
+ghostygit-history-view = { git = "https://github.com/mir-stream/GhostyGit.git", rev = "bc9c3a2d63d1e4b7eaed69e7a43aa93ca29f375b", default-features = false }
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+strip = "debuginfo"

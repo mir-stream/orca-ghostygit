@@ -1,0 +1,24 @@
+{
+  "manifestVersion": 2,
+  "id": "ghostygit",
+  "name": "GhostyGit",
+  "version": "0.1.0",
+  "description": "Browse local Git history and first-parent file diffs in a Rust and GPUI panel.",
+  "engines": { "orca": ">=1.4.259" },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "worker/main.mjs",
+  "contributes": {
+    "panels": [
+      {
+        "id": "history",
+        "title": "GhostyGit",
+        "icon": "branch",
+        "entry": "frame/index.html",
+        "ui": "html"
+      }
+    ],
+    "events": [{ "on": "workspace.changed" }]
+  },
+  "capabilities": [{ "kind": "workspace:read" }]
+}

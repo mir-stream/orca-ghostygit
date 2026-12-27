@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process'
-import { copyFile, mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
+import { createHistory } from './fixture.mjs'
+import { copyFile, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -19,36 +20,6 @@ function run(command, args, cwd, env, input) {
     windowsHide: true,
     stdio: [input ? 'pipe' : 'ignore', 'inherit', 'inherit']
   })
-}
-
-function history() {
-  const data = (value) => `data ${Buffer.byteLength(value)}\n${value}\n`
-  const records = []
-  for (let i = 1; i <= 205; i++) {
-    // Commits 4 and 5 fork from 3. Their merge lands on the final row of page one.
-    const branch = i === 4 ? 'topic' : 'main'
-    records.push(`commit refs/heads/${branch}\nmark :${i}\n`)
-    records.push(`committer Example <author@example.invalid> ${1_700_000_000 + i} +0000\n`)
-    records.push(data(`변경 ${i}`))
-    if (i > 1) {
-      records.push(`from :${i === 5 ? 3 : i - 1}\n`)
-    }
-    if (i === 6) {
-      records.push('merge :4\n')
-    }
-    records.push('M 100644 inline 문서/파일.txt\n', data(`내용 ${i}\n`))
-    if (i >= 204) {
-      const context = ('x'.repeat(699) + '\n').repeat(1024)
-      records.push('M 100644 inline context.txt\n', data(`${context}end ${i}\n`))
-      if (i === 204) {
-        records.push('M 100644 inline draft.txt\n', data('unchanged\n'))
-      } else {
-        records.push('R draft.txt final.txt\n')
-      }
-    }
-    records.push('\n')
-  }
-  return records.join('') + 'done\n'
 }
 
 async function candidate(directory, env) {
@@ -99,10 +70,7 @@ try {
   env.GIT_TERMINAL_PROMPT = '0'
   env.HISTORY_FIXTURE = fixture
   await writeFile(env.GIT_CONFIG_GLOBAL, '')
-  await mkdir(fixture)
-  run('git', ['init', '--quiet', '--template=', '.'], fixture, env)
-  run('git', ['symbolic-ref', 'HEAD', 'refs/heads/main'], fixture, env)
-  run('git', ['fast-import', '--quiet', '--date-format=raw'], fixture, env, history())
+  await createHistory(fixture, env)
   if (checkout) {
     await candidate(stage, env)
   }
