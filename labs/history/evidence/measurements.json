@@ -1,0 +1,155 @@
+{
+  "date": "2026-12-23",
+  "orcaRevision": "6a8b124fe779e55b3d43230dd6e29a5229d35aa9",
+  "os": "macOS 26.7.3 arm64",
+  "electron": "45.6.1",
+  "chromium": "156.0.8078.129",
+  "cli": "1.4.319",
+  "package": {
+    "gpui-history-lab.zip": {
+      "bytes": 3472847,
+      "sha256": "b2fc383f513607926e890805b548cb39f01091b974c7796e5ab7827eed755097"
+    },
+    "gpui-history-lab/history_bg.wasm": {
+      "bytes": 8493315,
+      "sha256": "32352d81949dc2935235407af6fde7d656a0d494831d06749fadcaad6fc3daf0"
+    },
+    "files": 12,
+    "unpackedBytes": 9081883,
+    "contentHash": "022f2bdebe431cbea3a5241c4ade22dd7e5fe6bcb3f72e0470decd675ab0b9eb"
+  },
+  "guest": {
+    "windowCssPx": [1440, 900],
+    "editorCssPx": [1152, 806],
+    "pixelRatio": 2,
+    "backend": "WebGPU",
+    "editorReadyMs": [61, 62, 56],
+    "emptyControl": {
+      "physicalBytes": [17286296, 18777264, 17269936],
+      "rssKiB": [90144, 95712, 90048],
+      "linearBytes": [0, 0, 0]
+    },
+    "measurements": {
+      "10k": {
+        "physicalBytes": [96781944, 101336792, 98059968],
+        "rssKiB": [255616, 270320, 264112],
+        "linearBytes": [9306112, 9306112, 9306112]
+      },
+      "100k": {
+        "physicalBytes": [98109048, 102188760, 98961088],
+        "rssKiB": [255760, 270256, 264160],
+        "linearBytes": [9306112, 9306112, 9306112]
+      },
+      "100k-16": {
+        "physicalBytes": [98158200, 102254296, 98993856],
+        "rssKiB": [255808, 270320, 264192],
+        "linearBytes": [9306112, 9306112, 9306112]
+      },
+      "with-panel": {
+        "physicalBytes": [99698296, 103696088, 100583104],
+        "rssKiB": [256032, 270512, 264432],
+        "linearBytes": [9306112, 9306112, 9306112]
+      },
+      "panel": {
+        "physicalBytes": [92014224, 93767288, 93996736],
+        "rssKiB": [239728, 243856, 243376],
+        "linearBytes": [7602176, 7602176, 7602176]
+      },
+      "after-closing-panel": {
+        "physicalBytes": [100157048, 104253144, 100796096],
+        "rssKiB": [255952, 270688, 264320],
+        "linearBytes": [9306112, 9306112, 9306112]
+      }
+    }
+  },
+  "temporaryTrustedWorker": {
+    "payloadProbe": [
+      {
+        "bytes": 18342,
+        "label": "Rust · 한글",
+        "ms": 7.6,
+        "pad": 0,
+        "rows": 200,
+        "valid": true
+      },
+      {
+        "bytes": 280486,
+        "label": "Rust · 한글",
+        "ms": 6.9,
+        "pad": 262144,
+        "rows": 200,
+        "valid": true
+      },
+      {
+        "bytes": 935846,
+        "label": "Rust · 한글",
+        "ms": 8.7,
+        "pad": 917504,
+        "rows": 200,
+        "valid": true
+      },
+      {
+        "error": "too_large",
+        "hint": "fixture.page answered with more than 1 MiB",
+        "pad": 1048576
+      },
+      {
+        "bytes": 18342,
+        "label": "Rust · 한글",
+        "ms": 4.3,
+        "pad": 0,
+        "rows": 200,
+        "valid": true
+      }
+    ],
+    "lifetimeProbe": {
+      "requestMs": 2500,
+      "timeoutMs": 300,
+      "afterTimeout": {
+        "aborted": 1,
+        "completed": 1,
+        "running": 0,
+        "started": 2,
+        "terminated": 1
+      },
+      "beforeHide": {
+        "aborted": 1,
+        "completed": 2,
+        "running": 1,
+        "started": 4,
+        "terminated": 1
+      },
+      "afterHide750ms": {
+        "aborted": 1,
+        "completed": 2,
+        "running": 1,
+        "started": 4,
+        "terminated": 1
+      },
+      "afterHide2850ms": {
+        "aborted": 1,
+        "completed": 3,
+        "running": 0,
+        "started": 4,
+        "terminated": 1
+      },
+      "afterRecovery": {
+        "aborted": 1,
+        "completed": 4,
+        "running": 0,
+        "started": 5,
+        "terminated": 1
+      }
+    }
+  },
+  "browserGraphWorker": {
+    "reference": "0a8628f232b01fed2539036a098e4100e809c33f",
+    "total": 100000,
+    "merges": 18750,
+    "linearBytes": 1245184,
+    "firstMismatch200": null,
+    "firstMismatch127": null,
+    "firstMismatchReset": 201,
+    "oneStreamRunMs": 50.9
+  }
+}

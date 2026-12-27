@@ -1,0 +1,40 @@
+name: Check research sources
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  labs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      ORCA_BACKGROUND_LAUNCH: "1"
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24.16.0
+          package-manager-cache: false
+      - name: Check source formatting and script syntax
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal --target wasm32-unknown-unknown --component rustfmt
+          cargo fmt --manifest-path labs/history/Cargo.toml --check
+          rustfmt --edition 2024 --check labs/history/probes/graph.rs labs/compat/history.rs labs/compat/row.rs
+          node --check labs/history/build.mjs
+          node --check labs/history/plugin/boot.js
+          node --check labs/history/probes/graph.mjs
+          node --check labs/compat/check.mjs
+      - name: Exercise the pinned native Git library
+        run: node labs/compat/check.mjs
+      - name: Build the sandbox demo
+        run: |
+          cargo install wasm-bindgen-cli --version 0.2.130 --locked
+          CARGO_ENCODED_RUSTFLAGS="--remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}/registry/src=registry" \
+            node labs/history/build.mjs

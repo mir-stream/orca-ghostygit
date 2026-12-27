@@ -1,0 +1,41 @@
+{
+  "manifestVersion": 2,
+  "id": "gpui-history-lab",
+  "name": "GPUI History Lab",
+  "version": "0.1.0",
+  "description": "Explore a simulated commit graph and diffs in Rust and WebAssembly. No repository access.",
+  "engines": {
+    "orca": ">=1.4.248"
+  },
+  "execution": "sandboxed-ui",
+  "pluginApi": 1,
+  "contributes": {
+    "panels": [
+      {
+        "id": "history",
+        "title": "History Lab",
+        "icon": "branch",
+        "entry": "panel.html",
+        "ui": "html"
+      }
+    ],
+    "customEditors": [
+      {
+        "id": "snapshot",
+        "title": "History Lab",
+        "extensions": [".gpui-log"],
+        "entry": "editor.html",
+        "frame": "isolated"
+      }
+    ],
+    "newFiles": [
+      {
+        "id": "new-sample",
+        "title": "GPUI history sample (.gpui-log)",
+        "extension": ".gpui-log",
+        "template": "atlas.gpui-log"
+      }
+    ]
+  },
+  "capabilities": []
+}

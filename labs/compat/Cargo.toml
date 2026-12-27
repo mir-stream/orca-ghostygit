@@ -1,0 +1,17 @@
+[package]
+name = "ghostygit-compat"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[[bin]]
+name = "history"
+path = "history.rs"
+
+[dependencies.rustgit_client]
+package = "ghostygit"
+git = "https://github.com/W0lfEnd/GhostyGit.git"
+rev = "0a8628f232b01fed2539036a098e4100e809c33f"
+default-features = false
