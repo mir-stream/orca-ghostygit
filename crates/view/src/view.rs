@@ -1,5 +1,6 @@
 mod detail;
 mod find;
+mod github;
 pub(crate) use find::Find;
 
 use crate::{History, Palette, state::Screen};
@@ -97,6 +98,12 @@ impl History {
                 Screen::Files => self.show_diff(row),
                 Screen::Diff => self.more(),
             },
+            "g" if !event.is_held
+                && self.screen == Screen::Files
+                && self.files.repository.is_some() =>
+            {
+                self.check_github()
+            }
             "m" => self.more(),
             _ if self.screen == Screen::Diff => {
                 if !self.scroll_diff(key, window) {
@@ -406,6 +413,9 @@ impl History {
         let hint = match self.screen {
             Screen::Log if self.find.is_some() => "Enter  Next match     Esc  Done",
             Screen::Log => "↑ ↓  Select     Enter  Files     /  Find",
+            Screen::Files if self.files.repository.is_some() => {
+                "Enter  Diff     G  GitHub     Esc  Back"
+            }
             Screen::Files => "Enter  Diff     Esc  Back",
             _ => "Esc  Back",
         };

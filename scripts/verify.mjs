@@ -46,6 +46,30 @@ async function prepare() {
   return dir
 }
 
+async function verifyGitHubTarget(path) {
+  const { programs, startReader } = await import(pathToFileURL(join(path, 'worker/reader.mjs')))
+  const reader = startReader(await programs(), root)
+  const read = async (request) => JSON.parse(await reader.request(request))
+  try {
+    git('remote', 'add', 'origin', 'git@github.com:sample/atlas.git')
+    assert.equal((await read({ op: 'page', cursor: 0 })).kind, 'history')
+    const files = await read({ op: 'files', commit: 1, cursor: 0 })
+    assert.equal(files.github, 'sample/atlas')
+    assert.deepEqual(await read({ op: 'github', commit: 1 }), {
+      kind: 'github_target',
+      commit: 1,
+      repository: 'sample/atlas',
+      oid: git('rev-parse', 'HEAD^')
+    })
+    git('remote', 'set-url', 'origin', 'https://github.com/different/atlas.git')
+    assert.deepEqual(await read({ op: 'github', commit: 1 }), { kind: 'error', code: 'changed' })
+    console.log('GitHub target bound to the displayed origin and selected commit')
+  } finally {
+    reader.close()
+    git('remote', 'remove', 'origin')
+  }
+}
+
 async function exercise(activate) {
   const handlers = new Map()
   let changed
@@ -148,6 +172,11 @@ async function exercise(activate) {
   assert.equal(second.next, null)
   assert.deepEqual(await page(0), first)
   const changedFiles = await files()
+  assert.equal(changedFiles.github, null)
+  assert.equal(
+    (await call('commit.github', { commit: 0, repository: 'other/repo' })).error,
+    'invalid'
+  )
   assert.deepEqual(
     changedFiles.rows.map((f) => [f.path, f.status]),
     [
@@ -303,6 +332,7 @@ try {
   const path = await prepare()
   worker = await import(pathToFileURL(join(path, 'worker/main.mjs')))
   await exercise(worker.default)
+  await verifyGitHubTarget(path)
   await verifyLifetime(path, dir, root, env)
 } finally {
   worker?.deactivate()

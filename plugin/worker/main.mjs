@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { lookup } from './github.mjs'
 import { programs, startReader } from './reader.mjs'
 import { check, Failure, describeWorkspace, resolveWorkspace } from './workspace.mjs'
 
@@ -8,6 +9,7 @@ const methods = new Map([
   ['history.watch', ['session']],
   ['history.page', ['session', 'cursor']],
   ['commit.files', ['session', 'commit', 'cursor']],
+  ['commit.github', ['session', 'commit']],
   ['commit.diff', ['session', 'commit', 'file', 'cursor']],
   ['history.close', ['session']],
   ['history.cancel', ['session']]
@@ -147,10 +149,29 @@ async function handle(host, name, data, { panel, signal }) {
     const request = { op: name.split('.')[1], cursor: data.cursor }
     if (name !== 'history.page') request.commit = data.commit
     if (name === 'commit.diff') request.file = data.file
-    const body = await state.reader.request(request)
+    let body = await state.reader.request(request)
+    const reply = JSON.parse(body)
     await verify()
     active.throwIfAborted()
-    if (JSON.parse(body).kind === 'error') dispose(state)
+    if (reply.kind === 'github_target') {
+      check(name === 'commit.github' && reply.commit === data.commit)
+      const result = await lookup(reply, active)
+      await verify()
+      active.throwIfAborted()
+      // Recheck refs and origin after the network round trip, before displaying the result.
+      const confirmed = JSON.parse(await state.reader.request(request))
+      check(
+        confirmed.kind === 'github_target' &&
+          confirmed.repository === reply.repository &&
+          confirmed.oid === reply.oid &&
+          confirmed.commit === data.commit,
+        'changed'
+      )
+      await verify()
+      active.throwIfAborted()
+      body = JSON.stringify({ kind: 'github', commit: data.commit, result })
+    }
+    if (reply.kind === 'error') dispose(state)
     else expire(state, 5 * 60_000)
     return { ...echo, session: state.token, body }
   } catch (error) {

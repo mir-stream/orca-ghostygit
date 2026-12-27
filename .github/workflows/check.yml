@@ -53,7 +53,7 @@ jobs:
           for file in scripts/*.mjs plugin/worker/*.mjs plugin/frame/*.js labs/compat/*.mjs labs/history/{build.mjs,plugin/boot.js,probes/graph.mjs}; do
             node --check "$file"
           done
-          node --test plugin/worker/workspace.test.ts
+          node --test plugin/worker/*.test.ts
       - name: Exercise the unmodified upstream library
         run: node labs/compat/check.mjs
       - name: Build the panel and exercise the packaged reader

@@ -1,4 +1,4 @@
-use crate::repository::{Snapshot, check_root};
+use crate::repository::{Snapshot, check_root, github_origin};
 use history_protocol::{
     Change, Commit, Edge, Fault, File, GraphRow, Kind, Line, MAX_REPLY, Reply, Request,
 };
@@ -36,6 +36,7 @@ pub struct History {
 struct FileList {
     commit: usize,
     id: String,
+    github: Option<String>,
     files: Vec<CommitFile>,
     pages: Cursors,
     diff: Option<Preview>,
@@ -108,6 +109,7 @@ impl History {
         let response = match request {
             Request::Page { cursor } => self.page(cursor)?,
             Request::Files { commit, cursor } => self.files(commit, cursor)?,
+            Request::Github { commit } => self.github_target(commit)?,
             Request::Diff {
                 commit,
                 file,
@@ -183,9 +185,15 @@ impl History {
             if files.len() > MAX_FILES {
                 return Err(Fault::TooLarge);
             }
+            let github = if id.len() == 40 {
+                github_origin(&self.repo, &self.git)
+            } else {
+                None
+            };
             self.files = Some(FileList {
                 commit,
                 id,
+                github,
                 files,
                 pages: Cursors::default(),
                 diff: None,
@@ -201,9 +209,27 @@ impl History {
         let next = list.pages.finish(end, end < list.files.len());
         Ok(Reply::Files {
             commit,
+            github: list.github.clone(),
             start,
             rows,
             next,
+        })
+    }
+
+    fn github_target(&self, commit: usize) -> Result<Reply> {
+        let list = self
+            .files
+            .as_ref()
+            .filter(|f| f.commit == commit)
+            .ok_or(Fault::Invalid)?;
+        let repository = list.github.as_ref().ok_or(Fault::Unsupported)?;
+        if github_origin(&self.repo, &self.git).as_ref() != Some(repository) {
+            return Err(Fault::Changed);
+        }
+        Ok(Reply::GithubTarget {
+            commit,
+            repository: repository.clone(),
+            oid: list.id.clone(),
         })
     }
 

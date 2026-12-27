@@ -1,4 +1,9 @@
-const methods = { page: 'history.page', files: 'commit.files', diff: 'commit.diff' }
+const methods = {
+  page: 'history.page',
+  files: 'commit.files',
+  diff: 'commit.diff',
+  github: 'commit.github'
+}
 
 export function connect(orca, update) {
   let session
@@ -138,6 +143,21 @@ export function connect(orca, update) {
     try {
       if (action.op === 'close' || action.op === 'cancel') {
         stop(action.op === 'cancel')
+        return
+      }
+      if (action.op === 'pull') {
+        if (
+          state?.token &&
+          typeof action.repository === 'string' &&
+          /^[a-zA-Z0-9-]{1,39}\/[a-zA-Z0-9_.-]{1,100}$/.test(action.repository) &&
+          !action.repository.endsWith('.') &&
+          Number.isSafeInteger(action.number) &&
+          action.number > 0
+        ) {
+          await orca.shell
+            .openExternal(`https://github.com/${action.repository}/pull/${action.number}`)
+            .catch(() => {})
+        }
         return
       }
       if (action.op === 'open') {

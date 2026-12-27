@@ -12,13 +12,15 @@ cargo fmt --all --check
 cargo test --locked -p ghostygit-reader
 cargo clippy --locked -p ghostygit-reader --all-targets -- -D warnings
 cargo clippy --locked -p ghostygit-panel --target wasm32-unknown-unknown -- -D warnings
-node --test plugin/worker/workspace.test.ts
+node --test plugin/worker/workspace.test.ts plugin/worker/github.test.ts
 node scripts/verify.mjs
 node scripts/build.mjs
 node scripts/verify.mjs --package
 ```
 
 `verify.mjs` defaults to a debug reader and a temporary worker directory. `--package` selects the release reader and worker from the last build. The driver supplies a synthetic Orca projection and caller. The real Rust session, Git subprocesses, framing and cancellation run in both modes. It compiles a small blocking executable in the temporary directory to verify process-tree cleanup.
+
+The verification driver checks GitHub origin binding locally. It never needs GitHub credentials. Test the optional CLI separately, using a disposable profile and a synthetic repository. A signed-out CLI should leave the file list and local diff usable. Keep live request checks limited to public test data and exclude account details from captures.
 
 For a change to history ordering, pagination or the upstream pin, run `node scripts/verify.mjs --package --large-history`. This adds a temporary 25,210-commit graph. Long subjects force the first page across two replies. The check compares every returned short ID with Git, checks the 25,000-commit cutoff, then reads the first chunk again. The Linux package job runs it in CI.
 

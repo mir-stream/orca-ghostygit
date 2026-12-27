@@ -1,6 +1,6 @@
 use crate::{Palette, graph, view::Find};
 use gpui::{FocusHandle, ScrollStrategy, UniformListScrollHandle};
-use history_protocol::{Change, Fault, File, Kind, MAX_REPLY, Reply, Request};
+use history_protocol::{Change, Fault, File, GithubResult, Kind, MAX_REPLY, Reply, Request};
 use js_sys::Function;
 use rustgit_client::graph::GraphRow;
 use serde::Deserialize;
@@ -47,6 +47,8 @@ pub struct Log {
 #[derive(Default)]
 pub struct Files {
     pub rows: Vec<File>,
+    pub repository: Option<String>,
+    pub github: Option<GithubResult>,
     pub next: Option<usize>,
     pub selected: usize,
     pub scroll: UniformListScrollHandle,
@@ -194,6 +196,29 @@ impl History {
         self.request(Request::Files { commit, cursor: 0 });
     }
 
+    pub fn check_github(&mut self) {
+        if self.screen == Screen::Files && self.files.repository.is_some() && self.pending.is_none()
+        {
+            self.files.github = None;
+            self.request(Request::Github {
+                commit: self.log.selected,
+            });
+        }
+    }
+
+    pub fn open_pull(&mut self, index: usize) {
+        if let Some(GithubResult::Ready { pulls, .. }) = &self.files.github
+            && let Some(pull) = pulls.get(index)
+        {
+            self.dispatch(
+                serde_json::json!({
+                    "op": "pull", "repository": pull.repository, "number": pull.number
+                })
+                .to_string(),
+            );
+        }
+    }
+
     pub fn show_diff(&mut self, file: usize) {
         if self.pending.is_some() || file >= self.files.rows.len() {
             return;
@@ -292,11 +317,19 @@ impl History {
                     });
                 }
             }
+            Reply::Github { commit, result } => {
+                if request != (Request::Github { commit }) || commit != self.log.selected {
+                    return Err(Fault::Invalid);
+                }
+                self.files.github = Some(result);
+            }
+            Reply::GithubTarget { .. } => return Err(Fault::Invalid),
             Reply::Files {
                 commit,
                 start,
                 rows,
                 next,
+                github,
             } => {
                 if request
                     != (Request::Files {
@@ -307,6 +340,9 @@ impl History {
                     return Err(Fault::Invalid);
                 }
                 validate(self.files.rows.len(), start, rows.len(), next)?;
+                if start == 0 {
+                    self.files.repository = github;
+                }
                 self.files.next = next;
                 self.files.rows.extend(rows);
             }

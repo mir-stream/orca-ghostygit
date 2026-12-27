@@ -45,6 +45,9 @@ impl History {
             .flex_col()
             .overflow_hidden()
             .child(details)
+            .when_some(self.files.repository.as_deref(), |body, repository| {
+                body.child(self.github_summary(repository, cx))
+            })
             .child(
                 label()
                     .px_3()

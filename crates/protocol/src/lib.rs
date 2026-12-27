@@ -14,6 +14,9 @@ pub enum Request {
         commit: usize,
         cursor: usize,
     },
+    Github {
+        commit: usize,
+    },
     Diff {
         commit: usize,
         file: usize,
@@ -51,6 +54,17 @@ pub enum Reply {
         start: usize,
         rows: Vec<File>,
         next: Option<usize>,
+        github: Option<String>,
+    },
+    #[serde(rename = "github_target")]
+    GithubTarget {
+        commit: usize,
+        repository: String,
+        oid: String,
+    },
+    Github {
+        commit: usize,
+        result: GithubResult,
     },
     Diff {
         commit: usize,
@@ -64,6 +78,50 @@ pub enum Reply {
     Error {
         code: Fault,
     },
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(tag = "state", rename_all = "snake_case")]
+pub enum GithubResult {
+    Ready {
+        login: String,
+        checks: Option<CheckState>,
+        pulls: Vec<Pull>,
+        more: bool,
+    },
+    Missing,
+    SignedOut,
+    NotFound,
+    Limited,
+    Timeout,
+    Unavailable,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "UPPERCASE")]
+pub enum CheckState {
+    Success,
+    Failure,
+    Error,
+    Pending,
+    Expected,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct Pull {
+    pub repository: String,
+    pub number: u32,
+    pub title: String,
+    pub state: PullState,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "UPPERCASE")]
+pub enum PullState {
+    Draft,
+    Open,
+    Merged,
+    Closed,
 }
 
 #[derive(Debug, Serialize, Deserialize)]

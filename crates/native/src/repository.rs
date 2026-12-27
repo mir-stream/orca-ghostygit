@@ -104,6 +104,48 @@ fn query(
     Ok(out)
 }
 
+pub fn github_origin(repo: &Repository, git: &Path) -> Option<String> {
+    let bytes = query(
+        git,
+        &repo.root,
+        &[
+            "config",
+            "--local",
+            "--no-includes",
+            "-z",
+            "--get-all",
+            "remote.origin.url",
+        ],
+        1024,
+        true,
+    )
+    .ok()?;
+    let value = std::str::from_utf8(&bytes).ok()?.strip_suffix('\0')?;
+    github_slug(value).map(str::to_owned)
+}
+
+fn github_slug(url: &str) -> Option<&str> {
+    let path = [
+        "https://github.com/",
+        "git@github.com:",
+        "ssh://git@github.com/",
+    ]
+    .into_iter()
+    .find_map(|prefix| url.strip_prefix(prefix))?;
+    let path = path.strip_suffix('/').unwrap_or(path);
+    let slug = path.strip_suffix(".git").unwrap_or(path);
+    let (owner, name) = slug.split_once('/')?;
+    let basic = |c: u8| c.is_ascii_alphanumeric() || c == b'-';
+    ((1..=39).contains(&owner.len())
+        && !owner.starts_with('-')
+        && !owner.ends_with('-')
+        && owner.bytes().all(basic)
+        && (1..=100).contains(&name.len())
+        && !name.ends_with('.')
+        && name.bytes().all(|b| basic(b) || matches!(b, b'.' | b'_')))
+    .then_some(slug)
+}
+
 #[derive(PartialEq, Eq)]
 struct Directory {
     path: PathBuf,
@@ -173,5 +215,33 @@ impl Snapshot {
             .strip_prefix("refs/heads/")
             .unwrap_or("")
             .to_owned()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::github_slug;
+
+    #[test]
+    fn only_unambiguous_github_origins_can_be_sent_to_the_cli() {
+        for url in [
+            "https://github.com/a-b/re.po_1.git",
+            "git@github.com:a-b/re.po_1",
+            "ssh://git@github.com/a-b/re.po_1.git/",
+        ] {
+            assert_eq!(github_slug(url), Some("a-b/re.po_1"));
+        }
+        for url in [
+            "https://token@github.com/a/b",
+            "https://github.com.example.org/a/b",
+            "https://github.com/a/b/pulls",
+            "https://github.com/a/b?x",
+            "https://github.com/a/..",
+            "https://github.com/a/b\0https://github.com/c/d",
+            "git@gitlab.com:a/b.git",
+            "file:///a/b",
+        ] {
+            assert_eq!(github_slug(url), None);
+        }
     }
 }

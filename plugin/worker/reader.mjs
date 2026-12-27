@@ -127,7 +127,7 @@ export function startReader({ executable, candidates }, root) {
     const body = input.toString('utf8', 4)
     try {
       const message = JSON.parse(body)
-      check(['history', 'files', 'diff', 'error'].includes(message?.kind))
+      check(['history', 'files', 'diff', 'github_target', 'error'].includes(message?.kind))
       const done = pending
       pending = null
       input = Buffer.alloc(0)
