@@ -21,10 +21,10 @@ UTF-8 diff, rename and 717969-byte single-hunk patch OK
 
 ## Candidate with an embeddable row
 
-Only use this mode with a **trusted local Git checkout** implementing the [proposed history view package](../../docs/upstream.md). Stock GhostyGit has no such package. Supply a reviewed, full commit ID. The example uses the [recorded local experiment](../../docs/evidence.md#local-fork-record). Replace that ID with your own candidate if you maintain a separate integration branch. This example uses a POSIX shell and assumes the checkout is a sibling directory.
+Only use this mode with a **trusted local Git checkout** implementing the [shared history view package](../../docs/upstream.md). Stock GhostyGit has no such package. Supply a reviewed, full commit ID. The example uses the [published integration fork](../../docs/evidence.md#local-fork-record). Replace that ID with your own candidate if you maintain a separate integration branch. This example uses a POSIX shell and assumes the checkout is a sibling directory.
 
 ```sh
-candidate=8a52b010d52a07631d6d8bf248578083ef6d5153
+candidate=bc9c3a2d63d1e4b7eaed69e7a43aa93ca29f375b
 git -C ../GhostyGit show --stat --oneline "$candidate"
 node labs/compat/check.mjs ../GhostyGit "$candidate"
 ```

@@ -1,47 +1,64 @@
 # GhostyGit for Orca
 
-[한국어 설계와 실행 계획](docs/plan.ko.md) · [Architecture](docs/architecture.md) · [Upgrading GhostyGit](docs/upstream.md)
+[한국어 안내와 설계](docs/plan.ko.md) · [Architecture](docs/architecture.md) · [Verification](docs/evidence.md) · [Upgrading GhostyGit](docs/upstream.md)
 
-An independent experiment in bringing [GhostyGit](https://github.com/W0lfEnd/GhostyGit) to [Orca Desktop](https://github.com/stablyai/orca). The goal is to share GhostyGit’s Rust implementation of the history graph, commit rows and diffs with its desktop app. Orca owns the workspace and hosts the view.
+Browse a local Git worktree in [Orca Desktop](https://github.com/stablyai/orca). Follow the graph through merges, search loaded commits and inspect the files and first-parent diff for a commit. The panel uses [GhostyGit’s Rust implementation](https://github.com/mir-stream/GhostyGit/tree/bc9c3a2d63d1e4b7eaed69e7a43aa93ca29f375b) and the same [GPUI row](https://github.com/mir-stream/GhostyGit/blob/bc9c3a2d63d1e4b7eaed69e7a43aa93ca29f375b/src/ui/history_row/mod.rs) as the desktop fork.
 
-**Research preview.** The only loadable plugin here is **History Lab**. It displays generated commits and diffs. It has no Git access, worker or native executable. The separate compatibility probe uses a real Git repository created in a temporary directory.
+**Source preview · read-only.** The integrated panel has run inside Orca on macOS arm64 using disposable profiles and synthetic repositories. Build the development folder locally. There are no published binaries or catalog releases. See [what was tested](docs/evidence.md) and [distribution status](THIRD_PARTY.md).
 
-![History Lab running inside an Orca editor, with a synthetic commit graph and a selected change](labs/history/evidence/orca-editor.png)
+> [!IMPORTANT]
+> GhostyGit runs a **trusted Node worker** with your operating-system privileges. Its `workspace:read` grant lets it read project, workspace and terminal metadata. The plugin uses the active workspace and project records to choose the repository. Only use a development folder you control and a worktree you trust. Read [Security](SECURITY.md) before enabling it.
 
-*History Lab in a seeded desktop profile. The screenshot shows the prototype’s own renderer. The shared GhostyGit row is a separate experiment.*
+## Build the plugin
 
-## Try the interface
-
-Use Node.js 24, Git and rustup. Run from the repository root. The first build downloads locked Rust dependencies and [Geist fonts](https://github.com/vercel/geist-font/tree/d07fbc10040381664adb11ca590ba9402ee1914c) verified by SHA-256.
+Use Node.js 24, Git 2.45 or newer, rustup and a native Rust linker. Run these commands from a checkout of this repository on the machine that runs Orca.
 
 ```sh
 rustup toolchain install 1.100.1 --profile minimal --target wasm32-unknown-unknown
 cargo install wasm-bindgen-cli --version 0.2.130 --locked
-node labs/history/build.mjs
+node scripts/build.mjs
+node scripts/verify.mjs --package
 ```
 
-[Build privacy](CONTRIBUTING.md#build-privacy) covers local paths in generated Wasm. Keep build output private while distribution terms are unresolved.
+The builder downloads locked Rust dependencies and [pinned Geist fonts](scripts/fonts.mjs), verifies the font hashes and assembles `dist/ghostygit` for the current OS and architecture. It needs no npm packages, sibling checkout or changes to Orca. Verification uses temporary repositories, real Git, the worker handlers and the packaged native reader. It also tests forced exits with a disposable process tree.
 
-In Orca Desktop with isolated frames (manifest minimum 1.4.248), add **`labs/history/dist/gpui-history-lab`** under **Settings → Plugins → Development folders**. Review the `sandboxed-ui` grant with zero extra capabilities. Development folders reload on edits, so only approve a directory you control. Remove the folder from Settings to unload it.
+## Try it in Orca
 
-Open **History Lab** in the right sidebar to avoid creating a file. Try `/` to search, arrow keys to select a commit and Enter for a diff. For a wider editor, create a **GPUI history sample** from the `+` menu in **Floating Workspace**. In a regular workspace that command creates a real `.gpui-log` file. Orca passes opened sample files to the editor. See the [lab guide in Korean](labs/history/README.md) for the sample format, troubleshooting and screenshots.
+1. Run `node scripts/sample.mjs` to create a disposable 205-commit Git repository. Add the printed directory as a project in a separate Orca Desktop development profile.
+2. Inspect the **built** folder. The manifest requires Orca ≥1.4.259 and the workspace APIs described in the [architecture](docs/architecture.md#opening-a-workspace). On Linux the CLI may be named `orca-ide`.
 
-## Check the reuse boundary
+   ```sh
+   orca plugin validate ./dist/ghostygit --json
+   orca plugin inspect ./dist/ghostygit --json
+   orca plugin test ./dist/ghostygit --json
+   orca plugin check ./dist/ghostygit --json
+   ```
 
-```sh
-node labs/compat/check.mjs
-```
+3. Under **Settings → Plugins → Development folders** add `dist/ghostygit`. Review `local.ghostygit`, the worker, `workspace:read`, the **GhostyGit** panel and the `workspace.changed` event. Development folders can reload code on edits.
+4. Select the worktree, open **GhostyGit** in the right sidebar and check the project and branch. Choose **Open history** to start Git. On the sample, load the second page and go to the end to see the merge across the page boundary.
+5. **Close** ends the read session. Remove the development folder from Settings to unload the plugin. The sample directory can be deleted after removing the sample project.
 
-This separate, opt-in command uses Cargo to build a pinned upstream Git dependency. It runs local build scripts and Git. It needs neither Orca nor a fork. It checks that a graph stays connected across a merge at the page boundary in a 205-commit history. It also checks a rename, a Korean path and a single diff hunk larger than 512 KiB. The [probe guide](labs/compat/README.md) also covers checking an unpublished fork by full commit ID.
-
-| Question | Where to look |
+| Action | Control |
 | --- | --- |
-| Which parts run today? | [Evidence and limits](docs/evidence.md) · [original measurements](labs/history/evidence/measurements.json) |
-| How can one row work in two GPUI versions? | [Repository boundaries](docs/architecture.md#one-row-two-hosts) |
-| What changes when upstream releases? | [Patch sequence, checks and rollback](docs/upstream.md) |
-| What will ship first? | [Milestones](docs/architecture.md#delivery-order) · [한국어 계획](docs/plan.ko.md) |
-| How can I reproduce or review the work? | [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) |
+| Navigate loaded rows | Arrow keys, Page Up / Page Down, Home / End |
+| Find a subject, author, short ID or ref | `/` or **Find**, Enter for the next match, Esc to finish |
+| Inspect a commit, then a file | Click a row or press Enter. Esc goes back. |
+| Read another page | **Load more** or `M` |
+| Compare changes | Unified view in a narrow sidebar. At 720 px and wider, switch between split and unified views. |
+| Reload a changed history | **Refresh** creates a new snapshot and resets selection. **Cancel** ends a pending session. |
 
-## Project status
+Git reads are limited to explicitly selected local worktrees. Folders, ambiguous identities, SSH, WSL paths, paired hosts and mobile are outside this preview. There are no write commands or background repository scans. Large previews can be truncated, and a renamed file is identified by its destination. [Limits and failure modes](docs/architecture.md#read-protocol) are documented.
 
-This independent project has no affiliation with either upstream. There is no installable release tag, published fork or production worker. The labs have independent Cargo lockfiles so building the UI never fetches GhostyGit. See [source and distribution status](THIRD_PARTY.md) before redistributing anything.
+## How reuse works
+
+- [`crates/native`](crates/native/src/history.rs) uses GhostyGit's repository, prepared log, history store, graph and diff parser. It owns the cache, raw object IDs and paths.
+- [`crates/view`](crates/view/src/view.rs) runs GPUI 0.3 in Wasm. It binds GhostyGit's extracted row to Orca's themes, keyboard navigation, search and file view.
+- [`plugin/worker`](plugin/worker/main.mjs) binds each session to the caller and active workspace, supervises the reader and rejects stale replies. [`crates/protocol`](crates/protocol/src/lib.rs) defines the typed data shared by Rust targets.
+
+Both Rust dependencies use one [pinned fork revision](Cargo.toml). The fork keeps [upstream](https://github.com/W0lfEnd/GhostyGit) on `main` and four small, reviewable changes on [`embed/history-v1`](https://github.com/mir-stream/GhostyGit/tree/embed/history-v1). The [upgrade procedure](docs/upstream.md) explains how to replay or drop each patch.
+
+## Experiments
+
+[History Lab](labs/history/README.md) is a separate `sandboxed-ui` demo with generated data and no Git or worker access. Build it with `node labs/history/build.mjs`. The [compatibility probe](labs/compat/README.md) exercises the original upstream directly using `node labs/compat/check.mjs`. Each lab has its own lockfile.
+
+Independent project. See [Contributing](CONTRIBUTING.md), [Security](SECURITY.md) and [Third-party materials](THIRD_PARTY.md).

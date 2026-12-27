@@ -2,7 +2,27 @@
 
 [Architecture](architecture.md) · [Lab notes in Korean](../labs/history/RESEARCH.md) · [Raw measurements](../labs/history/evidence/measurements.json)
 
-The experiments answer different questions. No run connected a user’s repository to a production Orca plugin.
+The integrated development plugin was exercised on generated Git repositories. Older sandbox and compatibility measurements are preserved separately below.
+
+## Integrated plugin, 2026-12-27
+
+[Application source at validation](https://github.com/mir-stream/orca-ghostygit/tree/ee844124eb850e6068eb13b1f5860b6352ee8c00) · [GhostyGit pin](https://github.com/mir-stream/GhostyGit/tree/bc9c3a2d63d1e4b7eaed69e7a43aa93ca29f375b) · [Verification driver](../scripts/verify.mjs)
+
+The macOS arm64 development run used Rust 1.100.1, wasm-bindgen CLI 0.2.130, Git 2.50.1, Node.js 24.16.0 and Orca CLI 1.4.319. The desktop host was a locally built Orca development checkout at `6a8b124fe779e55b3d43230dd6e29a5229d35aa9` with Electron 45.6.1. Each run used an isolated home and profile. Playwright and CDP drove an invisible window with a 1512 × 748 viewport. The 349 × 688 and 899 × 688 plugin views ran at DPR 2. The observations cover the first integrated build and follow-up fixes, including the renewal deadline and rename explanation.
+
+| Check | Observation |
+| --- | --- |
+| Local package | Orca inspected 16 files, 13,682,308 bytes. Wasm was 9,838,843 bytes. The development folder included one `reader-darwin-arm64`. The CLI content hash for this build was `e42291b99eb37d6e05e7fed5f5e6bdf86070a284b9ea824c90ca7a6c6aa1737a`. |
+| Manifest and tests | `validate`, `inspect`, `test` and `check` passed. The one additional capability was `workspace:read`. HTML canvas rendering was observed separately in Desktop. |
+| Real panel traversal | The panel identified the active project before starting Git. **Open history** loaded 200 commits. Loading five more preserved both merge lanes at rows 200–201. The native reader remained the same across page requests. |
+| Rendering and input | Light and dark theme changes, narrow history, side-by-side file list, unified and split diffs, keyboard navigation and a Korean query with CDP composition were observed. A second generated project included three merges, branch labels, tags and a TypeScript diff. |
+| Details | The first-parent file list included the renamed `final.txt` and `문서/파일.txt`. A one-hunk patch of 717,969 bytes produced 1,025 aligned rows in four replies. The final change was visible in the panel. The driver checked every line number and repeated the first chunk. |
+| Invalidations | Switching projects with the same branch cleared the results, including a switch immediately after Open. Creating a second branch at the same tip invalidated the next page. Explicit Close removed the reader. Hiding the sidebar initially left it running. After adding the renewable lifecycle request it was gone when checked 11 seconds later. |
+| Native failure cases | The driver covered incomplete and nonlocal projections, mismatched callers, retry cursors, invalid handles, abort, detached linked worktrees, unborn branches, literal metacharacters in paths, binary files, a truncated preview and a single oversized row. The original fixture's working tree stayed clean. |
+| Process tree | `scripts/lifetime.mjs` substituted a blocking Git process with a live descendant. Cancellation, terminating the reader, and terminating its Node supervisor each removed all three measured child processes on macOS. The fork’s six targeted upstream cancellation tests passed. |
+| Tooling | The reader and Wasm view passed Clippy with warnings denied in the consuming workspace. The reader also passed cross-target `cargo check` for Linux x64 and Windows MSVC x64 from macOS. See [CI runs](https://github.com/mir-stream/orca-ghostygit/actions/workflows/check.yml) for runner-specific results. |
+
+Reproduce with [the contributor guide](../CONTRIBUTING.md). The test fixture uses real Git objects. Its authors, file contents and branches are synthetic. This run does not establish installed-plugin support on other operating systems, Windows desktop visual parity, native IME behavior, binary distribution rights or performance on a large personal project.
 
 ## Desktop lab, 2026-12-23
 
@@ -18,13 +38,13 @@ Environment recorded for the following runs was macOS arm64, Rust 1.100.1, Git 2
 
 | Check | Observed result | Limit |
 | --- | --- | --- |
-| [Standalone UI build](../README.md#try-the-interface) | Ordinary build, 12 files, Wasm under the 16 MiB limit. Orca validation, inspection and check passed with no capabilities. | HTML panel rendering requires a separate desktop run. The CLI reports an empty components panel list. |
+| [Standalone UI build](../README.md#experiments) | Ordinary build, 12 files, Wasm under the 16 MiB limit. Orca validation, inspection and check passed with no capabilities. | HTML panel rendering requires a separate desktop run. The CLI reports an empty components panel list. |
 | [Native control](../labs/compat/README.md#published-upstream) | On upstream `0a8628f`, 205 synthetic Git commits, 200 + 5 cached rows, a UTF-8 filename, rename status and parsed diffs passed using the prepared log query. One edited line yielded a 717,969-byte single-hunk patch. The changed row was 1,025 on each side. A reset at row 201 diverged. | One Git version, one merge, unfiltered date order. The transport is still a design proposal. |
 | Native target checks | The upstream probe passed `cargo check --locked --bin history` for `x86_64-unknown-linux-gnu` and `x86_64-pc-windows-msvc` from macOS. | Type checking only. No linking, process execution or GPUI desktop build on either OS. |
 | [Algorithm control](../labs/history/probes/graph.mjs) | 100,000 generated commits, 18,750 merges. All rows matched on 200- and 127-row pages. Reset first disagreed at 201. | Two hash-checked modules and a reduced input type. No Git or GPU. |
-| [Local fork](upstream.md#three-candidate-patches) | Three commits, four files changed. Desktop GPUI 0.2.2 passed `cargo check` using `gpui/runtime_shaders`. External GPUI 0.3 Wasm caller and native probe accepted the same fork revision. | The default macOS shader build needs the missing Metal toolchain. Desktop warnings were in existing tab-drag code. Windows runtime parity remains open. |
+| [Local fork](upstream.md#four-patches-in-the-fork) | Three commits, four files changed. Desktop GPUI 0.2.2 passed `cargo check` using `gpui/runtime_shaders`. External GPUI 0.3 Wasm caller and native probe accepted the same fork revision. | The default macOS shader build needs the missing Metal toolchain. Desktop warnings were in existing tab-drag code. Windows runtime parity remains open. |
 
-The [CI workflow](../.github/workflows/check.yml) passed static checks with `actionlint`. No GitHub Actions runner was used.
+The original lab workflow passed `actionlint` locally. The [current CI workflow](../.github/workflows/check.yml) also covers the integrated plugin.
 
 ### Rebuilding outside the workspace
 
@@ -32,15 +52,17 @@ We exported the tracked source into a path containing a space, used an empty Car
 
 ## Local fork record
 
-This record identifies the exact local Git objects. They are not available from the public upstream URL and are not dependencies of the default build.
+The original three commits remain reachable from the public [integration branch](https://github.com/mir-stream/GhostyGit/tree/embed/history-v1). The integrated plugin adds the fourth patch for process supervision. Only the first three were involved in the original row rehearsal.
 
 | Item | Value |
 | --- | --- |
 | Upstream base | `0a8628f232b01fed2539036a098e4100e809c33f` |
 | Local tag | `proof/history-v1` |
-| Tested integration tip | `8a52b010d52a07631d6d8bf248578083ef6d5153` |
-| Source tree | `6ab9171b9a157343de0c2a7cca3ca9f21662954e` |
-| Series | `55bc09a` worker guard → `111662d` row extraction → `8a52b01` GPUI 0.3 package |
+| Original row experiment | `8a52b010d52a07631d6d8bf248578083ef6d5153` |
+| Original row tree | `6ab9171b9a157343de0c2a7cca3ca9f21662954e` |
+| Row series | `55bc09a` worker guard → `111662d` row extraction → `8a52b01` GPUI 0.3 package |
+| Integrated reader and row | `bc9c3a2d63d1e4b7eaed69e7a43aa93ca29f375b` adds `git::with_supervised_git` |
+| Integration source tree | `cf397121793e0977e0bb8166602656adade1dc3b` |
 
 The candidate probe resolves its own temporary lockfile. Its dependency versions can vary. The two standalone labs each use their own committed lockfile. The browser experiment first used the same tree before the local series was consolidated. A second run used the recorded tip and reproduced all six PNG files byte for byte on the same machine.
 
