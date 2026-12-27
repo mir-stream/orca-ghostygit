@@ -4,6 +4,23 @@
 
 The integrated development plugin was exercised on generated Git repositories. Older sandbox and compatibility measurements are preserved separately below.
 
+## GitHub CLI integration, 0.2.0 · 2026-12-27
+
+[Source at validation](https://github.com/mir-stream/orca-ghostygit/tree/8881296b527456d0915a0a8c041d94f272c4ae1e) · [CLI adapter](../plugin/worker/github.mjs) · [Wide panel](screens/github.png) · [Narrow panel](screens/github-349.png)
+
+The macOS arm64 build used the Desktop revision and toolchain recorded below, plus GitHub CLI 2.93.0. The isolated profiles had no regular account configuration. Panel screenshots use generated repositories and simulated GitHub data.
+
+| Layer | Observation |
+| --- | --- |
+| Built folder | Orca `validate`, `inspect`, `test` and `check` passed with the same grants as 0.1.0. The 18 files totalled 13,763,981 bytes. Wasm accounted for 9,886,900 bytes. The inspected content hash was `d401fb9aa46436c8552fa3318e4a13399e5b1402dc3379598dd236592b89b146`. The reader passed local signature verification. |
+| Real CLI, public data | The packaged adapter ran outside Electron with the active GitHub.com login. It returned passing checks for [this project](https://github.com/mir-stream/orca-ghostygit/commit/db603af063805424631f8558c0200332380bfef5) and a merged [PR #86632](https://github.com/stablyai/orca/pull/86632) with passing checks for [an Orca commit](https://github.com/stablyai/orca/commit/8ce47bf54e730dc5d0f7596042e137d437184eba). |
+| Desktop, signed out | The unmodified folder ran in a temporary profile with the real CLI and an isolated home. The button showed login instructions. Opening a file then loaded its local diff in the same reader. |
+| Desktop, simulated replies | A temporary copy pointed the CLI path at a fixture. Opening history and the file list produced no CLI calls. The button and `G` exercised merged and draft PRs, successful and failed checks, no results, authentication failure and an eight-second timeout. Local diff remained available. Changing `origin` mid-request cleared the view and stopped the reader. |
+| PR link | A separate run captured the bridge's external-link request for a valid PR. Malformed targets and a closed session produced no request. The OS browser was not launched. |
+| Local verification | The native and worker checks rejected ambiguous origins, a different response repository or commit, and frame-supplied repository arguments. The packaged reader also passed the 25,000-commit comparison and process cleanup checks. |
+
+Desktop with an authenticated personal profile, interactive login, browser navigation and platform-specific credential stores on Linux and Windows remain unverified. See [trust and data handling](../SECURITY.md#github-cli).
+
 ## Integrated plugin, 2026-12-27
 
 [Application source at validation](https://github.com/mir-stream/orca-ghostygit/tree/318c4b1649be694207756b2e23ff237f436e971e) · [GhostyGit pin](https://github.com/mir-stream/GhostyGit/tree/bc9c3a2d63d1e4b7eaed69e7a43aa93ca29f375b) · [Verification driver](../scripts/verify.mjs)

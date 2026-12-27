@@ -56,6 +56,16 @@ The builder downloads locked Rust dependencies and [pinned Geist fonts](scripts/
 
 Git reads are limited to explicitly selected local worktrees. Folders, ambiguous identities, SSH, WSL paths, paired hosts and mobile are outside this preview. There are no write commands or background repository scans. Large previews can be truncated, and a renamed file is identified by its destination. [Limits and failure modes](docs/architecture.md#read-protocol) are documented.
 
+## Check a commit on GitHub
+
+GitHub is optional. Install [GitHub CLI](https://cli.github.com/) in a [supported location](SECURITY.md#github-cli) and check `gh auth status --hostname github.com` in a terminal. If you need to sign in, run `gh auth login --hostname github.com`. The panel uses the CLI's active account.
+
+1. Open a local worktree with a single GitHub.com `origin` and choose a commit. The generated sample has no remote, so it has no GitHub button.
+2. Check the displayed owner and repository, then choose **Check GitHub** or press `G`. This sends the repository name and full commit ID to GitHub. The panel shows the signed-in account, combined checks and up to three recently updated pull requests.
+3. Choose a pull request to open it in the browser. **Refresh GitHub** requests a new snapshot. Browsing commits alone never runs `gh`.
+
+[Wide panel](docs/screens/github.png) · [Narrow panel](docs/screens/github-349.png) · [Data and authentication](SECURITY.md#github-cli). The screenshots use synthetic responses.
+
 ## How reuse works
 
 - [`crates/native`](crates/native/src/history.rs) uses GhostyGit's repository, prepared log, history store, graph and diff parser. It owns the cache, raw object IDs and paths.

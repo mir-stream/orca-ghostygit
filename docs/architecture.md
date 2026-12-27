@@ -25,6 +25,8 @@ flowchart TB
   Bridge -->|"readContext"| Host["Orca host API"]
   Worker -->|"resolve worktree"| Host
   Helper --> Git["Local Git"]
+  Worker -->|"Check GitHub"| CLI["GitHub CLI"]
+  CLI -->|"Read-only query"| GitHub["github.com"]
 ```
 
 Dashed arrows are build dependencies. Solid arrows are runtime calls. The two Rust targets share a protocol and have separate address spaces.
@@ -78,11 +80,20 @@ The [bridge](../plugin/frame/bridge.js) sends `v: 1`, a random generation and a 
 | `history.open` | Expected workspace ID | Session token. No Git process yet. |
 | `history.page` | Session and cursor, starting at zero | Ordered commit summaries, graph edges, branch and continuation |
 | `commit.files` | Session, commit index and cursor | File statuses, display names and continuation |
+| `commit.github` | Session and selected commit index | Account, combined checks, up to three associated pull requests or a GitHub status code |
 | `commit.diff` | Session, commit and file indices, cursor | Aligned lines, numbers, change kinds, continuation, binary and truncation flags |
 | `history.watch` | Session | Bounded wait for closure, expiry or renewal |
 | `history.cancel` and `history.close` | Session | End the entire session. Safe to repeat. |
 
-The worker alone sends the native bootstrap with version, root and a fixed list of absolute Git paths. The reader checks versions once, selects the first compatible executable and keeps it for the entire session. Stdio messages use a four-byte unsigned big-endian length and UTF-8 JSON. A zero length requests cancellation. User input never becomes a revision expression, a command or a lookup path. The reader indexes only rows it already returned. Details belong to the active commit and file. A lossy display path cannot be used to open a file. A failed request closes the session. Refresh opens a fresh one.
+The worker alone sends the native bootstrap with version, root and a fixed list of absolute Git paths. The reader checks versions once, selects the first compatible executable and keeps it for the entire session. Stdio messages use a four-byte unsigned big-endian length and UTF-8 JSON. A zero length requests cancellation. User input never becomes a revision expression, a command or a lookup path. The reader indexes only rows it already returned. Details belong to the active commit and file. A lossy display path cannot be used to open a file. A protocol failure closes the session. Refresh opens a fresh one.
+
+### Optional GitHub lookup
+
+When preparing the file list, the [reader](../crates/native/src/history.rs) records a [validated GitHub origin](../crates/native/src/repository.rs) alongside the commit. Only the owner and repository label go to the panel. A missing or unsupported origin leaves the usual file list intact.
+
+**Check GitHub** sends a commit index. The reader requires that index to match the current file list, checks the origin again and returns a private `github_target` message to the worker. The [CLI adapter](../plugin/worker/github.mjs) queries GitHub for that repository and full commit ID. It verifies both against the response before projecting account, checks and PR details. The worker rechecks the workspace, refs, commit and origin after the round trip. Detected drift invalidates the session. Switching workspaces or cancelling aborts the CLI.
+
+The [panel](../crates/view/src/view/github.rs) keeps the result with the current file list. Missing CLI, authentication, timeout, rate limit and unavailable results leave local navigation intact. There is no polling. A click on a PR passes its repository and number to the frame, which builds a GitHub URL and requests a browser handoff. See [GitHub CLI](../SECURITY.md#github-cli) for login and data handling.
 
 ### Graph state and retries
 
@@ -117,6 +128,6 @@ The [worker](../plugin/worker/reader.mjs) sends the zero-length control frame. T
 
 ## Delivery order
 
-The working slice covers history, files and diffs. Remaining release gates include Windows desktop visual parity, platform-specific installed packages, signing, rights and notice review, and upgrade and rollback tests. [Release checklist](upstream.md#release-and-rollback).
+The working slice covers history, files, diffs and optional GitHub checks and pull requests. Remaining release gates include Windows desktop visual parity, platform-specific installed packages, signing, rights and notice review, and upgrade and rollback tests. [Release checklist](upstream.md#release-and-rollback).
 
 Git writes, remote execution, background indexing, mobile and a file-free center tab are separate proposals. The sample file editor remains a [lab](../labs/history/README.md) feature.
