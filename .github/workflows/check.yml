@@ -1,4 +1,4 @@
-name: Check research sources
+name: Check GhostyGit for Orca
 
 on:
   push:
@@ -8,12 +8,17 @@ on:
 permissions:
   contents: read
 
+env:
+  ORCA_BACKGROUND_LAUNCH: "1"
+
 jobs:
-  labs:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    env:
-      ORCA_BACKGROUND_LAUNCH: "1"
+  reader:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -22,19 +27,39 @@ jobs:
         with:
           node-version: 24.16.0
           package-manager-cache: false
-      - name: Check source formatting and script syntax
+      - name: Check the native reader and its worker
+        run: |
+          git --version
+          cargo test --locked -p ghostygit-reader
+          node scripts/verify.mjs
+
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24.16.0
+          package-manager-cache: false
+      - name: Check formatting and syntax
         run: |
           rustup toolchain install 1.100.1 --profile minimal --target wasm32-unknown-unknown --component rustfmt
+          cargo fmt --all --check
           cargo fmt --manifest-path labs/history/Cargo.toml --check
-          rustfmt --edition 2024 --check labs/history/probes/graph.rs labs/compat/history.rs labs/compat/row.rs
-          node --check labs/history/build.mjs
-          node --check labs/history/plugin/boot.js
-          node --check labs/history/probes/graph.mjs
-          node --check labs/compat/check.mjs
-      - name: Exercise the pinned native Git library
+          rustfmt --edition 2024 --check scripts/fixtures/*.rs labs/history/probes/graph.rs labs/compat/history.rs labs/compat/row.rs
+          for file in scripts/*.mjs plugin/worker/*.mjs plugin/frame/*.js labs/compat/*.mjs labs/history/{build.mjs,plugin/boot.js,probes/graph.mjs}; do
+            node --check "$file"
+          done
+          node --test plugin/worker/workspace.test.ts
+      - name: Exercise the unmodified upstream library
         run: node labs/compat/check.mjs
-      - name: Build the sandbox demo
+      - name: Build the panel and exercise the packaged reader
         run: |
           cargo install wasm-bindgen-cli --version 0.2.130 --locked
-          CARGO_ENCODED_RUSTFLAGS="--remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}/registry/src=registry" \
-            node labs/history/build.mjs
+          node scripts/build.mjs
+          node scripts/verify.mjs --package
+      - name: Build the sandbox demo
+        run: node labs/history/build.mjs
