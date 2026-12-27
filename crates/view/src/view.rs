@@ -192,11 +192,17 @@ impl History {
                     .when(can_open, |s| {
                         s.child(
                             line().pt_2().child(
-                                button(if loading { "Cancel" } else { "Open history" }, p)
+                                div()
+                                    .id("open-or-cancel")
+                                    .cursor_pointer()
+                                    .rounded_md()
+                                    .text_size(px(12.))
                                     .bg(p.primary)
                                     .text_color(p.on_primary)
                                     .px_3()
                                     .py_2()
+                                    .hover(|s| s.opacity(0.9))
+                                    .child(if loading { "Cancel" } else { "Open history" })
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         if loading {
                                             this.close()

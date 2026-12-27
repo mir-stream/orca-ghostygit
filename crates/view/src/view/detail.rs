@@ -255,6 +255,15 @@ impl History {
         .flex_1()
         .min_h(px(0.));
         body.child(header)
+            .when(file.status == 'R', |s| {
+                s.child(
+                    label()
+                        .px_3()
+                        .py_1()
+                        .text_color(p.muted)
+                        .child("Rename · showing the destination path only"),
+                )
+            })
             .when(self.diff.longest > MAX_TEXT, |s| {
                 s.child(
                     label()
