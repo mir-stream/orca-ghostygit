@@ -20,6 +20,8 @@ node scripts/verify.mjs --package
 
 `verify.mjs` defaults to a debug reader and a temporary worker directory. `--package` selects the release reader and worker from the last build. The driver supplies a synthetic Orca projection and caller. The real Rust session, Git subprocesses, framing and cancellation run in both modes. It compiles a small blocking executable in the temporary directory to verify process-tree cleanup.
 
+For a change to history ordering, pagination or the upstream pin, run `node scripts/verify.mjs --package --large-history`. This adds a temporary 25,210-commit graph. Long subjects force the first page across two replies. The check compares every returned short ID with Git, checks the 25,000-commit cutoff, then reads the first chunk again. The Linux package job runs it in CI.
+
 ### Desktop validation
 
 Use [the sample project and development folder instructions](README.md#try-it-in-orca) in a disposable desktop profile. Inspect the exact folder after building. The Orca CLI checks grants and runs the worker’s projection test. `plugin check` does not render the HTML canvas. A useful desktop check includes the following steps.

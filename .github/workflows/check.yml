@@ -60,6 +60,6 @@ jobs:
         run: |
           cargo install wasm-bindgen-cli --version 0.2.130 --locked
           node scripts/build.mjs
-          node scripts/verify.mjs --package
+          node scripts/verify.mjs --package --large-history
       - name: Build the sandbox demo
         run: node labs/history/build.mjs

@@ -6,6 +6,7 @@ import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { randomUUID } from 'node:crypto'
 import { createHistory } from '../labs/compat/fixture.mjs'
+import { createLargeHistory } from './large-history.mjs'
 import { verifyLifetime } from './lifetime.mjs'
 
 const repo = resolve(import.meta.dirname, '..')
@@ -260,6 +261,36 @@ async function exercise(activate) {
   console.log(
     'Detached linked worktree, unborn branch, literal path, binary and oversize previews passed'
   )
+
+  if (process.argv.includes('--large-history')) {
+    const large = join(dir, 'large')
+    const expected = await createLargeHistory(large, env)
+    worktree = { ...worktree, path: large }
+    project.path = large
+    assert.ok((await open()).session)
+    const initial = await page(0)
+    assert.equal(initial.kind, 'history')
+    assert.ok(initial.rows.length > 0 && initial.rows.length < 200)
+    let part = initial
+    let count = 0
+    let replies = 0
+    for (;;) {
+      assert.equal(part.kind, 'history')
+      assert.equal(part.start, count)
+      assert.ok(part.rows.length > 0)
+      for (const row of part.rows) assert.equal(row.short_id, expected[count++])
+      replies++
+      if (part.next === null) break
+      assert.equal(part.limited, false)
+      assert.equal(part.next, count)
+      part = await page(part.next)
+    }
+    assert.equal(count, 25_000)
+    assert.equal(part.limited, true)
+    assert.deepEqual(await page(0), initial)
+    await call('history.close')
+    console.log('First 25,000 commits match Git in', replies, 'replies, including a split page')
+  }
 }
 
 let worker
