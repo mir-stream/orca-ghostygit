@@ -9,6 +9,13 @@ Browse a local Git worktree in [Orca Desktop](https://github.com/stablyai/orca).
 > [!IMPORTANT]
 > GhostyGit runs a **trusted Node worker** with your operating-system privileges. Its `workspace:read` grant lets it read project, workspace and terminal metadata. The plugin uses the active workspace and project records to choose the repository. Only use a development folder you control and a worktree you trust. Read [Security](SECURITY.md) before enabling it.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screens/history-dark.png">
+  <img alt="GhostyGit in Orca showing the merge graph, commit subjects, refs and authors in a synthetic transit project" src="docs/screens/history-light.png">
+</picture>
+
+*Orca Desktop with a synthetic Git worktree.* [Changed files](docs/screens/files-dark.png) · [Split diff](docs/screens/diff-dark.png) · [Narrow history](docs/screens/history-349.png) · [Unified diff](docs/screens/diff-349.png)
+
 ## Build the plugin
 
 Use Node.js 24, Git 2.45 or newer, rustup and a native Rust linker. Run these commands from a checkout of this repository on the machine that runs Orca.
