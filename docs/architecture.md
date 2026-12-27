@@ -82,7 +82,7 @@ The [bridge](../plugin/frame/bridge.js) sends `v: 1`, a random generation and a 
 | `history.watch` | Session | Bounded wait for closure, expiry or renewal |
 | `history.cancel` and `history.close` | Session | End the entire session. Safe to repeat. |
 
-The worker alone sends the native bootstrap with version, root and selected Git executable. Stdio messages use a four-byte unsigned big-endian length and UTF-8 JSON. A zero length requests cancellation. User input never becomes a revision expression, a command or a lookup path. The reader indexes only rows it already returned. Details belong to the active commit and file. A lossy display path cannot be used to open a file. A failed request closes the session. Refresh opens a fresh one.
+The worker alone sends the native bootstrap with version, root and a fixed list of absolute Git paths. The reader checks versions once, selects the first compatible executable and keeps it for the entire session. Stdio messages use a four-byte unsigned big-endian length and UTF-8 JSON. A zero length requests cancellation. User input never becomes a revision expression, a command or a lookup path. The reader indexes only rows it already returned. Details belong to the active commit and file. A lossy display path cannot be used to open a file. A failed request closes the session. Refresh opens a fresh one.
 
 ### Graph state and retries
 

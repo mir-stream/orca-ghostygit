@@ -1,4 +1,4 @@
-use crate::repository::{Snapshot, check_root, validate_git};
+use crate::repository::{Snapshot, check_root};
 use history_protocol::{
     Change, Commit, Edge, Fault, File, GraphRow, Kind, Line, MAX_REPLY, Reply, Request,
 };
@@ -74,7 +74,6 @@ impl Cursors {
 impl History {
     pub fn open(root: &Path, git: &Path) -> Result<Self> {
         check_root(root)?;
-        validate_git(git)?;
         let repo = Repository::open(root).map_err(|_| Fault::Git)?;
         if repo.root.canonicalize().map_err(|_| Fault::Git)?
             != root.canonicalize().map_err(|_| Fault::Changed)?

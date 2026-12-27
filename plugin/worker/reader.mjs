@@ -17,20 +17,10 @@ export async function programs() {
   const candidates = windows
     ? ['C:\\Program Files\\Git\\cmd\\git.exe', 'C:\\Program Files\\Git\\bin\\git.exe']
     : ['/usr/bin/git', '/opt/homebrew/bin/git', '/usr/local/bin/git']
-  for (const git of candidates) {
-    if (
-      await access(git, constants.X_OK).then(
-        () => true,
-        () => false
-      )
-    ) {
-      return { executable, git }
-    }
-  }
-  throw new Failure('git')
+  return { executable, candidates }
 }
 
-function environment(git) {
+function environment() {
   const env = {}
   for (const key of [
     'HOME',
@@ -62,9 +52,7 @@ function environment(git) {
   }
   return {
     ...env,
-    PATH: windows
-      ? dirname(git) + ';' + join(env.SYSTEMROOT || 'C:\\Windows', 'System32')
-      : dirname(git) + ':/usr/bin:/bin',
+    PATH: windows ? join(env.SYSTEMROOT || 'C:\\Windows', 'System32') : '/usr/bin:/bin',
     GIT_CONFIG_COUNT: String(config.length),
     GIT_OPTIONAL_LOCKS: '0',
     GIT_TERMINAL_PROMPT: '0',
@@ -86,11 +74,11 @@ function encode(data) {
   return Buffer.concat([size, body])
 }
 
-export function startReader({ executable, git }, root) {
-  const init = encode({ version: 1, root, git })
+export function startReader({ executable, candidates }, root) {
+  const init = encode({ version: 1, root, candidates })
   const child = spawn(executable, ['--stdio'], {
     cwd: dirname(executable),
-    env: environment(git),
+    env: environment(),
     detached: !windows,
     windowsHide: true,
     stdio: ['pipe', 'pipe', 'ignore']

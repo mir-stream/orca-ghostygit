@@ -18,7 +18,7 @@ Browse a local Git worktree in [Orca Desktop](https://github.com/stablyai/orca).
 
 ## Build the plugin
 
-Use Node.js 24, Git 2.45 or newer, rustup and a native Rust linker. Run these commands from a checkout of this repository on the machine that runs Orca.
+Use Node.js 24, Git 2.45 or newer in a [supported location](SECURITY.md#read-boundary), rustup and a native Rust linker. Run these commands from a checkout of this repository on the machine that runs Orca.
 
 ```sh
 rustup toolchain install 1.100.1 --profile minimal --target wasm32-unknown-unknown

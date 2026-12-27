@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict'
 import { execFileSync, fork } from 'node:child_process'
 import { once } from 'node:events'
-import { readFile, rm } from 'node:fs/promises'
+import { copyFile, mkdir, readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { pathToFileURL } from 'node:url'
 
 if (process.argv[2] === '--supervisor') {
-  const [, , , worker, root, git] = process.argv
+  const [, , , worker, root, ...candidates] = process.argv
   const { programs, startReader } = await import(worker)
-  const reader = startReader({ ...(await programs()), git }, root)
+  const reader = startReader({ ...(await programs()), candidates }, root)
   process.on('message', () => reader.close())
   process.send(reader.pid)
   await reader.request({ op: 'page', cursor: 0 }).catch(() => {})
@@ -38,23 +38,37 @@ async function until(condition, message) {
 
 export async function verifyLifetime(path, dir, root, env) {
   const worker = pathToFileURL(join(path, 'worker/reader.mjs')).href
-  const { programs } = await import(worker)
-  const real = await programs()
-  const git = join(dir, process.platform === 'win32' ? 'git.exe' : 'git')
+  const { programs, startReader } = await import(worker)
+  const { executable } = await programs()
+  const name = process.platform === 'win32' ? 'git.exe' : 'git'
+  const git = join(dir, name)
+  const old = join(dir, 'old', name)
   const marker = join(dir, 'git.pids')
   execFileSync(
     'rustc',
     ['--edition', '2024', join(import.meta.dirname, 'fixtures/blocked-git.rs'), '-o', git],
     {
       cwd: join(import.meta.dirname, '..'),
-      env: { ...env, FIXTURE_GIT: real.git },
+      env,
       stdio: 'inherit',
       windowsHide: true
     }
   )
+  await mkdir(join(dir, 'old'))
+  await copyFile(git, old)
+  const unsupported = startReader(
+    { executable, candidates: [old, join(dir, 'missing', name)] },
+    root
+  )
+  try {
+    const reply = await unsupported.request({ op: 'page', cursor: 0 })
+    assert.deepEqual(JSON.parse(reply), { kind: 'error', code: 'git_version' })
+  } finally {
+    unsupported.close()
+  }
   for (const action of ['cancel', 'kill-reader', 'kill-worker']) {
     await rm(marker, { force: true })
-    const owner = fork(import.meta.filename, ['--supervisor', worker, root, git], {
+    const owner = fork(import.meta.filename, ['--supervisor', worker, root, old, git], {
       env,
       windowsHide: true
     })
@@ -66,7 +80,7 @@ export async function verifyLifetime(path, dir, root, env) {
       const gitPids = await until(async () => {
         const value = await readFile(marker, 'utf8').catch(() => '')
         if (/^\d+ \d+$/.test(value)) return value.split(' ').map(Number)
-      }, 'Git did not enter the blocking log fixture')
+      }, 'Reader did not skip old Git and reach the blocking rev-parse fixture')
       pids.push(...gitPids)
       assert.ok(pids.every((pid) => Number.isInteger(pid) && pid > 1 && alive(pid)))
       if (action === 'cancel') owner.send('cancel')

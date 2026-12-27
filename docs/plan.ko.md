@@ -12,7 +12,7 @@ macOS arm64의 별도 Orca 개발 프로필에 합성 Git 저장소만 등록해
 
 ## 빌드와 실행
 
-Node.js 24, Git 2.45 이상, rustup과 네이티브 링커를 준비하고 플러그인 저장소 루트에서 실행합니다. Cargo가 고정된 포크 커밋을 가져오므로 옆에 GhostyGit 저장소를 따로 둘 필요가 없습니다.
+Node.js 24, [지원 경로](../SECURITY.md#read-boundary)에 설치한 Git 2.45 이상, rustup과 네이티브 링커를 준비하고 플러그인 저장소 루트에서 실행합니다. Cargo가 고정된 포크 커밋을 가져오므로 옆에 GhostyGit 저장소를 따로 둘 필요가 없습니다.
 
 ```sh
 rustup toolchain install 1.100.1 --profile minimal --target wasm32-unknown-unknown

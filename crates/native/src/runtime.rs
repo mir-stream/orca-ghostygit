@@ -1,4 +1,4 @@
-use crate::history::History;
+use crate::{history::History, repository::select_git};
 use history_protocol::{Fault, MAX_REPLY, MAX_REQUEST, Reply, Request, VERSION};
 use rustgit_client::{cancellation::Cancellation, git::with_supervised_git};
 use serde::Deserialize;
@@ -14,7 +14,7 @@ use std::{
 struct Start {
     version: u8,
     root: PathBuf,
-    git: PathBuf,
+    candidates: Vec<PathBuf>,
 }
 
 fn receive(reader: &mut impl Read) -> io::Result<Vec<u8>> {
@@ -45,7 +45,7 @@ pub fn serve() -> io::Result<()> {
         return Err(io::ErrorKind::InvalidInput.into());
     }
     let start: Start = serde_json::from_slice(&receive(&mut io::stdin().lock())?)?;
-    if start.version != VERSION || !start.root.is_absolute() || !start.git.is_absolute() {
+    if start.version != VERSION || !start.root.is_absolute() {
         return respond(&Reply::Error {
             code: Fault::Invalid,
         });
@@ -78,7 +78,11 @@ pub fn serve() -> io::Result<()> {
             abort.cancel();
         }
     });
-    with_supervised_git(&start.git, || {
+    let git = match select_git(&start.candidates) {
+        Ok(path) => path,
+        Err(code) => return respond(&Reply::Error { code }),
+    };
+    with_supervised_git(git, || {
         let mut history = None;
         for bytes in requests {
             if token.is_cancelled() {
@@ -91,7 +95,7 @@ pub fn serve() -> io::Result<()> {
                     if request != (Request::Page { cursor: 0 }) {
                         return Err(Fault::Invalid);
                     }
-                    history = Some(History::open(&start.root, &start.git)?);
+                    history = Some(History::open(&start.root, git)?);
                 }
                 history.as_mut().unwrap().read(request)
             });

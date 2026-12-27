@@ -20,7 +20,22 @@ pub fn check_root(root: &Path) -> Result<(), Fault> {
     Ok(())
 }
 
-pub fn validate_git(git: &Path) -> Result<(), Fault> {
+pub fn select_git(candidates: &[PathBuf]) -> Result<&Path, Fault> {
+    if !(1..=3).contains(&candidates.len()) || candidates.iter().any(|p| !p.is_absolute()) {
+        return Err(Fault::Invalid);
+    }
+    let mut failure = Fault::Git;
+    for git in candidates {
+        match validate_git(git) {
+            Ok(()) => return Ok(git),
+            Err(Fault::GitVersion) => failure = Fault::GitVersion,
+            Err(_) => continue,
+        }
+    }
+    Err(failure)
+}
+
+fn validate_git(git: &Path) -> Result<(), Fault> {
     let name = git.file_name().and_then(|s| s.to_str()).ok_or(Fault::Git)?;
     if !matches!(name, "git" | "git.exe") || !git.is_file() {
         return Err(Fault::Git);
@@ -34,12 +49,13 @@ pub fn validate_git(git: &Path) -> Result<(), Fault> {
     )?;
     let version = std::str::from_utf8(&bytes)
         .ok()
-        .and_then(|s| s.split_whitespace().nth(2))
-        .unwrap_or("");
-    let mut parts = version
-        .split('.')
-        .map(|n| n.parse::<u32>().unwrap_or_default());
-    if (parts.next().unwrap_or(0), parts.next().unwrap_or(0)) < (2, 45) {
+        .and_then(|s| s.strip_prefix("git version "))
+        .ok_or(Fault::Git)?;
+    let mut parts = version.trim().split('.').map(str::parse::<u32>);
+    let (Some(Ok(major)), Some(Ok(minor))) = (parts.next(), parts.next()) else {
+        return Err(Fault::Git);
+    };
+    if (major, minor) < (2, 45) {
         return Err(Fault::GitVersion);
     }
     Ok(())
