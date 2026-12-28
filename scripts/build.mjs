@@ -51,7 +51,7 @@ const destination = join(out, 'ghostygit')
 try {
   const frame = join(stage, 'frame')
   await cp(join(root, 'plugin'), stage, { recursive: true })
-  await installFonts(frame, target)
+  await installFonts(frame)
   await copyFile(join(root, 'labs/history/plugin/GPUI-APACHE.txt'), join(stage, 'GPUI-APACHE.txt'))
   await mkdir(join(stage, 'bin'))
   const name = 'reader-' + process.platform + '-' + process.arch + exe

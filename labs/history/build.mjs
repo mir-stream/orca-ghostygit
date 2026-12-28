@@ -26,7 +26,7 @@ try {
   await cp(join(root, 'plugin'), stage, { recursive: true })
   // Orca chooses the document API by its entry path. The two surfaces share one implementation.
   await cp(join(stage, 'editor.html'), join(stage, 'panel.html'))
-  await installFonts(stage, target)
+  await installFonts(stage)
   run('wasm-bindgen', [
     '--target',
     'web',

@@ -1,6 +1,14 @@
 import { createHash } from 'node:crypto'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
+
+const cache = resolve(
+  import.meta.dirname,
+  '..',
+  process.env.CARGO_TARGET_DIR || 'target',
+  'typefaces'
+)
 
 const revision = 'd07fbc10040381664adb11ca590ba9402ee1914c'
 const fonts = {
@@ -13,33 +21,49 @@ const fonts = {
   'OFL.txt': '021caa749f89fecd7c2e40a50499de29e84d2bc19251659b47d499c2fbfffc17'
 }
 
-async function getFont(file, hash, folder, target) {
+async function download(file) {
+  const url = `https://raw.githubusercontent.com/vercel/geist-font/${revision}/${file}`
+  for (let attempt = 0; ; attempt++) {
+    if (attempt > 0) await delay(500 * 2 ** (attempt - 1))
+    let response
+    try {
+      response = await fetch(url, { signal: AbortSignal.timeout(30000) })
+      if (response.ok) return Buffer.from(await response.arrayBuffer())
+    } catch (error) {
+      if (attempt < 2) continue
+      throw error
+    }
+    await response.body?.cancel()
+    if (attempt === 2 || response.status < 500) {
+      throw new Error(`Could not fetch ${file} (${response.status})`)
+    }
+  }
+}
+
+async function getFont(file, hash, folder) {
   const name = file.split('/').at(-1)
-  const cached = join(target, 'typefaces', name)
+  const cached = join(cache, name)
   let bytes
+  let downloaded = false
   try {
     bytes = await readFile(cached)
   } catch (error) {
     if (error.code !== 'ENOENT') {
       throw error
     }
-    const url = `https://raw.githubusercontent.com/vercel/geist-font/${revision}/${file}`
-    const response = await fetch(url, { signal: AbortSignal.timeout(30000) })
-    if (!response.ok) {
-      throw new Error(`Could not fetch ${file} (${response.status})`)
-    }
-    bytes = Buffer.from(await response.arrayBuffer())
+    bytes = await download(file)
+    downloaded = true
   }
   if (createHash('sha256').update(bytes).digest('hex') !== hash) {
     throw new Error(`Invalid ${name}`)
   }
-  await writeFile(cached, bytes)
+  if (downloaded) await writeFile(cached, bytes)
   await writeFile(join(folder, name), bytes)
 }
 
-export async function installFonts(folder, target) {
-  await mkdir(join(target, 'typefaces'), { recursive: true })
+export async function installFonts(folder) {
+  await mkdir(cache, { recursive: true })
   for (const [file, hash] of Object.entries(fonts)) {
-    await getFont(file, hash, folder, target)
+    await getFont(file, hash, folder)
   }
 }
