@@ -61,14 +61,20 @@ The [workspace manifest](../Cargo.toml) and [lockfile](../Cargo.lock) pin both G
 
 ## Opening a workspace
 
-1. The frame subscribes to `workspace.changed` and reads `workspace.readContext`. It accepts a path-free `identity:wt2:local:…` ID. A missing ID disables **Open history**. The current branch alone cannot identify a worktree.
+1. The frame subscribes to `workspace.changed` and reads `workspace.readContext`. It accepts a path-free `identity:wt2:local:…` ID. A missing ID disables direct opening. The user can still choose a local worktree from the picker. The current branch alone cannot identify a worktree.
 2. `history.identify` requests a project label using Orca's workspace and project records. It lets the panel distinguish two projects both named `main` by their branch. The worker opens no files and starts no native reader for this label.
 3. **Open history** captures the displayed ID in a fresh generation. The [worker](../plugin/worker/main.mjs) checks the [Orca caller](https://github.com/stablyai/orca/blob/6584648a984ad5a0f6209a01ff0fd695f3b6da6d/src/shared/plugins/workers/plugin-panel-bridge-protocol.ts) and matches the ID to the focused worktree before and after resolving it. Orca may change focus during a cold worker start. Checking only the new focus could accidentally read a different project.
-4. [Resolution](../plugin/worker/workspace.mjs) checks `workspace.list`, `project.list`, worktree and project kinds, both hosts, absolute paths, the canonical root and its filesystem identity. It requires the [workspace API fields](https://github.com/stablyai/orca/blob/6584648a984ad5a0f6209a01ff0fd695f3b6da6d/docs/reference/plugin-host-api.md#workspacelist) and refuses incomplete or ambiguous lists. The declared floor is 1.4.259. Older rows with missing host information, folder projects, SSH, UNC and WSL paths, and paired hosts are declined.
+4. [Resolution](../plugin/worker/workspace.mjs) checks `workspace.list`, `project.list`, worktree and project kinds, both hosts, absolute paths, the canonical root and its filesystem identity. It requires the [workspace API fields](https://github.com/stablyai/orca/blob/6584648a984ad5a0f6209a01ff0fd695f3b6da6d/docs/reference/plugin-host-api.md#workspacelist) and refuses incomplete or ambiguous lists. The declared floor is 1.4.259. Rows with missing host information, SSH, UNC and WSL paths, and paired hosts are declined. A folder project can qualify through the picker under the conditions below.
 5. The worker issues a short-lived session. The frame checks focus again before requesting page zero. Only then does the worker spawn the reader. It rechecks the worktree around each data request. The reader requires a `.git` directory or gitfile and checks the top level that Git reports. Linked worktrees retain their own identity even when they share a common Git directory.
 6. Frame and worker subscribe to workspace changes. Observed ID loss or change clears results and cancels work. A terminal title change does not reset history. The frame checks the ID and branch before showing the response and ignores late generations. Orca [debounces events](https://github.com/stablyai/orca/blob/6584648a984ad5a0f6209a01ff0fd695f3b6da6d/src/main/plugins/runtime/plugin-runtime-binding.ts#L239-L268). A quick A → B → A transition might be unobservable. A request initiated for A stays bound to A.
 
 See [Security](../SECURITY.md) for repository trust and executable selection. `workspace:read` limits host API calls. A trusted worker retains the user's OS privileges.
+
+### Choosing a different repository
+
+The focused Orca workspace and the Git worktree being read can differ. The [picker](../crates/view/src/view/repositories.rs) is explicit. It accepts no filesystem paths. The worker reads the two complete host lists, checks both host fields and omits duplicate IDs and indistinguishable name and branch pairs. An older `projectId::path` ID stays in the worker. If the focused local workspace and its project are both folders with the same path, a metadata check for an immediate `.git` file or directory can include that folder. There is no directory walk.
+
+Each displayed option has a random handle. The [worker](../plugin/worker/main.mjs) associates it with the caller, original focus and the chosen row's identity, project, paths, names and branch. It retains at most eight panel lists. Refreshing the picker replaces its handles. Another panel cannot use them. Selection rechecks the focus and the chosen record before opening a session. The regular root and Git checks still run. A focus change invalidates the session even when the selected checkout itself is unchanged.
 
 ## Read protocol
 
@@ -76,8 +82,9 @@ The [bridge](../plugin/frame/bridge.js) sends `v: 1`, a random generation and a 
 
 | Operation | Additional input | Result |
 | --- | --- | --- |
-| `history.identify` | Expected workspace ID | Project display name |
-| `history.open` | Expected workspace ID | Session token. No Git process yet. |
+| `history.identify` | Visible focus ID or empty string | Project display name or workspace type |
+| `history.repositories` | Visible focus ID or empty string | Local labels, branches and panel-specific selection handles |
+| `history.open` | Expected workspace ID or selection handle | Session token. No Git process yet. |
 | `history.page` | Session and cursor, starting at zero | Ordered commit summaries, graph edges, branch and continuation |
 | `commit.files` | Session, commit index and cursor | File statuses, display names and continuation |
 | `commit.github` | Session and selected commit index | Account, combined checks, up to three associated pull requests or a GitHub status code |

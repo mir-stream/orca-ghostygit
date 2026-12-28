@@ -32,7 +32,8 @@ Use [the sample project and development folder instructions](README.md#try-it-in
 2. On the 205-commit fixture, load the next page, go to the end and follow the two edges leaving `변경 6`. Find `변경 205`. Check the files, rename destination, Korean path and the last changed line of `context.txt`.
 3. Switch themes, widen the panel beyond 760 px and try split and unified diffs. Go back twice. Selection and history scroll should be preserved.
 4. Add a second synthetic project on `main`. Change focus as a read starts. Old rows must disappear and a new project needs its own **Open history**. Test explicit Close and hiding the sidebar separately. Inspect reader processes after the renewal deadline.
-5. Record the OS, host revision, viewport, fixture and remaining limits. Capture only synthetic data. Keep native window activation and focus tests on an isolated display.
+5. Add a plain folder alongside two synthetic Git projects. Open the panel from the folder and choose a branch in the repository picker. Verify its diff, switch workspaces and check that the old reader exits. Verify a local-folder installation upgrade separately from development mode.
+6. Record the OS, host revision, viewport, fixture and remaining limits. Capture only synthetic data. Keep native window activation and focus tests on an isolated display.
 
 ### Standalone controls
 

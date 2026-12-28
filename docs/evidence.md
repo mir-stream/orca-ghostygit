@@ -4,6 +4,14 @@
 
 The integrated development plugin was exercised on generated Git repositories. Older sandbox and compatibility measurements are preserved separately below.
 
+## Repository picker and local installation, 0.3.0 · 2026-12-28
+
+[Source at validation](https://github.com/mir-stream/orca-ghostygit/tree/664928605628919eeed38938bc47dea66569cba5) · [Folder landing screen](screens/folder.png) · [Repository list](screens/repositories.png)
+
+- In a fresh macOS arm64 profile, the installed 0.2.0 panel showed a project label with no action for a folder without a frame-visible workspace ID. A regular local-folder install of 0.3.0 replaced 0.2.0 in place. The approval grants were identical. The new folder had 18 files, 13,793,736 bytes and CLI content hash `e695d0bdb96840563dc26483345becb2e59f22f2fc8c6ea5169d710e8094413b`.
+- Playwright CDP drove a hidden development build of Orca at `6a8b124fe779e55b3d43230dd6e29a5229d35aa9` with a synthetic folder and two Git projects. In a 432 × 279 panel at DPR 2, typing part of a branch and pressing Enter opened the corresponding checkout. Its first-parent diff was visible. Opening the picker alone started no reader. Switching workspaces cleared the result and stopped the reader. Mouse selection also worked in the dark theme.
+- The packaged [verification driver](../scripts/verify.mjs) checked folder and absent focus, a path-bearing worker identity, the active folder as a Git root, cross-panel rejection, stale selections, focus changes and the 25,000-commit comparison. Orca CLI validation, inspection, testing and checks passed. Desktop behavior on other operating systems remains unverified.
+
 ## GitHub CLI integration, 0.2.0 · 2026-12-27
 
 [Source at validation](https://github.com/mir-stream/orca-ghostygit/tree/8881296b527456d0915a0a8c041d94f272c4ae1e) · [CLI adapter](../plugin/worker/github.mjs) · [Wide panel](screens/github.png) · [Narrow panel](screens/github-349.png)

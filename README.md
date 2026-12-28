@@ -7,7 +7,7 @@ Browse a local Git worktree in [Orca Desktop](https://github.com/stablyai/orca).
 **Source preview · read-only.** The integrated panel has run inside Orca on macOS arm64 using disposable profiles and synthetic repositories. Build the development folder locally. There are no published binaries or catalog releases. See [what was tested](docs/evidence.md) and [distribution status](THIRD_PARTY.md).
 
 > [!IMPORTANT]
-> GhostyGit runs a **trusted Node worker** with your operating-system privileges. Its `workspace:read` grant lets it read project, workspace and terminal metadata. The plugin uses the active workspace and project records to choose the repository. Only use a development folder you control and a worktree you trust. Read [Security](SECURITY.md) before enabling it.
+> GhostyGit runs a **trusted Node worker** with your operating-system privileges. Its `workspace:read` grant lets it read project, workspace and terminal metadata. The panel can open the focused worktree or a local repository you select from Orca's catalog. Only use a development folder you control and a worktree you trust. Read [Security](SECURITY.md) before enabling it.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screens/history-dark.png">
@@ -41,12 +41,13 @@ The builder downloads locked Rust dependencies and [pinned Geist fonts](scripts/
    orca plugin check ./dist/ghostygit --json
    ```
 
-3. Under **Settings → Plugins → Development folders** add `dist/ghostygit`. Review `local.ghostygit`, the worker, `workspace:read`, the **GhostyGit** panel and the `workspace.changed` event. Development folders can reload code on edits.
+3. To install a fixed copy, run `orca plugin install ./dist/ghostygit --json` and review the approval prompt before following the CLI instructions. For development, add `dist/ghostygit` under **Settings → Plugins → … → Development folders**. Review `local.ghostygit`, the worker, `workspace:read`, the **GhostyGit** panel and the `workspace.changed` event. Development folders can reload code on edits.
 4. Select the worktree, open **GhostyGit** in the right sidebar and check the project and branch. Choose **Open history** to start Git. On the sample, load the second page and go to the end to see the merge across the page boundary.
-5. **Close** ends the read session. Remove the development folder from Settings to unload the plugin. The sample directory can be deleted after removing the sample project.
+5. **Close** ends the read session. Remove the development folder from Settings to unload it, or uninstall the fixed copy from Plugins. The sample directory can be deleted after removing the sample project.
 
 | Action | Control |
 | --- | --- |
+| Pick a local repository from the landing screen | **Choose repository** or `R`, type to filter, Enter to open |
 | Navigate loaded rows | Arrow keys, Page Up / Page Down, Home / End |
 | Find a subject, author, short ID or ref | `/` or **Find**, Enter for the next match, Esc to finish |
 | Inspect a commit, then a file | Click a row or press Enter. Esc goes back. |
@@ -54,7 +55,15 @@ The builder downloads locked Rust dependencies and [pinned Geist fonts](scripts/
 | Compare changes | Unified view in a narrow sidebar. At 720 px and wider, switch between split and unified views. |
 | Reload a changed history | **Refresh** creates a new snapshot and resets selection. **Cancel** ends a pending session. |
 
-Git reads are limited to explicitly selected local worktrees. Folders, ambiguous identities, SSH, WSL paths, paired hosts and mobile are outside this preview. There are no write commands or background repository scans. Large previews can be truncated, and a renamed file is identified by its destination. [Limits and failure modes](docs/architecture.md#read-protocol) are documented.
+## Choose a repository
+
+From a folder workspace, click **Choose repository** or press `R` in the panel. Search by project, worktree or branch. Click a row or use the arrow keys and Enter to open its history. The active Orca workspace stays in place. Switching workspaces or choosing **Close** ends the session.
+
+[Folder workspace](docs/screens/folder.png) · [Repository picker](docs/screens/repositories.png)
+
+The list uses Orca's registered local Git worktrees. If the active local folder project has its own `.git` marker, it can appear as **Current folder**. If a repository is missing, add its root as a Git project in Orca and click **Refresh** in the list. Open an identically named checkout directly in Orca if its label and branch would be ambiguous.
+
+Git reads are limited to explicitly selected local worktrees. SSH workspaces, WSL paths, paired hosts and mobile are outside this preview. There are no write commands or background repository scans. Large previews can be truncated, and a renamed file is identified by its destination. [Limits and failure modes](docs/architecture.md#read-protocol) are documented.
 
 ## Check a commit on GitHub
 
