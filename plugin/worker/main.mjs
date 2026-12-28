@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import { lookup } from './github.mjs'
 import { programs, startReader } from './reader.mjs'
-import { check, Failure, describeWorkspace, resolveWorkspace } from './workspace.mjs'
+import { check, Failure, describeWorkspace, repositories, resolveWorkspace } from './workspace.mjs'
 
 const methods = new Map([
   ['history.identify', ['workspace']],
+  ['history.repositories', ['workspace']],
   ['history.open', ['workspace']],
   ['history.watch', ['session']],
   ['history.page', ['session', 'cursor']],
@@ -15,6 +16,7 @@ const methods = new Map([
   ['history.cancel', ['session']]
 ])
 const sessions = new Map()
+const menus = new Map()
 const uuid = (value) =>
   typeof value === 'string' &&
   /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(value)
@@ -90,8 +92,20 @@ async function handle(host, name, data, { panel, signal }) {
     echo.generation = data.generation
     echo.id = data.id
     if (name === 'history.identify') {
-      const { name: project } = await describeWorkspace(host, data.workspace, signal)
-      return { ...echo, project }
+      const target = await describeWorkspace(host, data.workspace, signal)
+      return target.reason ? { ...echo, reason: target.reason } : { ...echo, project: target.name }
+    }
+    if (name === 'history.repositories') {
+      const { expected, choices, options, ambiguous } = await repositories(
+        host,
+        data.workspace,
+        signal
+      )
+      signal.throwIfAborted()
+      menus.delete(panel.id)
+      if (menus.size >= 8) menus.delete(menus.keys().next().value)
+      menus.set(panel.id, { expected, choices })
+      return { ...echo, options, ambiguous }
     }
     const existing = sessions.get(panel.id)
     const opening = name === 'history.open'
@@ -101,13 +115,17 @@ async function handle(host, name, data, { panel, signal }) {
       return { ...echo, session: data.session }
     }
     if (opening) {
+      const menu = menus.get(panel.id)
+      const choice = menu?.choices.get(data.workspace)
+      if (data.workspace.startsWith('pick:')) check(choice, 'changed')
       dispose(existing)
       check(sessions.size < 4, 'unavailable')
       state = {
         caller: panel.id,
         generation: data.generation,
         token: randomUUID(),
-        expected: data.workspace,
+        expected: choice ? menu.expected : data.workspace,
+        choice,
         abort: new AbortController()
       }
       sessions.set(panel.id, state)
@@ -130,7 +148,7 @@ async function handle(host, name, data, { panel, signal }) {
     deadline = setTimeout(() => dispose(state, 'timeout'), 20_000)
     const verify = async () => {
       active.throwIfAborted()
-      const root = await resolveWorkspace(host, state.expected, active, state.root)
+      const root = await resolveWorkspace(host, state.expected, active, state.root, state.choice)
       active.throwIfAborted()
       return root
     }
@@ -187,8 +205,12 @@ async function handle(host, name, data, { panel, signal }) {
 
 export default function activate(orca) {
   orca.events.on('workspace.changed', ({ context }) => {
+    const focus = context?.workspaceId ?? null
+    for (const [id, menu] of menus) {
+      if (menu.expected !== focus) menus.delete(id)
+    }
     for (const state of sessions.values()) {
-      if (state.expected !== context?.workspaceId) dispose(state, 'changed')
+      if (state.expected !== focus) dispose(state, 'changed')
     }
   })
   for (const name of methods.keys()) {
@@ -197,5 +219,6 @@ export default function activate(orca) {
 }
 
 export function deactivate() {
+  menus.clear()
   for (const state of sessions.values()) dispose(state)
 }

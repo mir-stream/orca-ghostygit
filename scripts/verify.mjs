@@ -85,7 +85,7 @@ async function exercise(activate) {
   const host = {
     has: (name) => ['workspace.readContext', 'workspace.list', 'project.list'].includes(name),
     call: async (name) => {
-      if (name === 'workspace.readContext') return { workspaceId: focus }
+      if (name === 'workspace.readContext') return focus === null ? null : { workspaceId: focus }
       if (name === 'workspace.list') return { workspaces: [worktree], truncated: false }
       if (name === 'project.list') return { projects: [project], truncated: false }
       throw Error('Unexpected host call')
@@ -111,7 +111,9 @@ async function exercise(activate) {
       v: 1,
       id: ++id,
       generation,
-      ...(['history.open', 'history.identify'].includes(name) ? { workspace } : { session }),
+      ...(['history.open', 'history.identify', 'history.repositories'].includes(name)
+        ? { workspace }
+        : { session }),
       ...params
     }
     const result = await handlers.get(name)(request, {
@@ -121,7 +123,7 @@ async function exercise(activate) {
     if (result.error) return result
     assert.equal(result.generation, generation)
     assert.equal(result.id, request.id)
-    if (name === 'history.identify') return result
+    if (name === 'history.identify' || name === 'history.repositories') return result
     if (name === 'history.open') session = result.session
     else assert.equal(result.session, session)
     if (!result.body) return result
@@ -147,9 +149,56 @@ async function exercise(activate) {
     const ok = worktree
     worktree = { ...worktree, ...patch }
     assert.equal((await open()).error, 'unsupported')
+    assert.deepEqual((await call('history.repositories')).options, [])
     worktree = ok
   }
   assert.equal((await call('history.identify')).project, 'Atlas')
+
+  const original = worktree
+  const choose = (id, caller) => call('history.open', { workspace: id }, caller)
+  const menu = (id) => call('history.repositories', { workspace: id })
+  focus = 'folder:group'
+  worktree = { ...original, id: project.id + '::' + root, name: 'main', branch: 'main' }
+  const oldChoice = (await menu(focus)).options[0].id
+  const offered = await menu(focus)
+  assert.equal((await choose(oldChoice)).error, 'changed')
+  assert.equal(offered.options.length, 1)
+  const pick = offered.options[0].id
+  assert.match(pick, /^pick:/)
+  assert.deepEqual(offered.options[0], { id: pick, name: 'Atlas', branch: 'main', folder: false })
+  assert.equal(JSON.stringify(offered).includes(root), false)
+  assert.equal((await choose(pick, 'other')).error, 'changed')
+  worktree.branch = 'moved'
+  assert.equal((await choose(pick)).error, 'changed')
+  worktree.branch = 'main'
+  focus = 'folder:other'
+  assert.equal((await choose(pick)).error, 'changed')
+  focus = 'folder:group'
+  assert.ok((await choose(pick)).session)
+  assert.equal((await page(0)).rows[0].subject, '변경 205')
+  changed({ context: { workspaceId: 'folder:other' } })
+  assert.equal((await page(0)).error, 'expired')
+  assert.equal((await choose(pick)).error, 'changed')
+  focus = worktree.id
+  assert.equal((await choose(worktree.id)).error, 'unsupported')
+  worktree.kind = project.kind = 'folder'
+  const folder = await menu('')
+  assert.equal(folder.options[0].folder, true)
+  assert.ok((await choose(folder.options[0].id)).session)
+  assert.equal((await page(0)).rows[0].subject, '변경 205')
+  await call('history.close')
+  focus = null
+  assert.deepEqual((await menu('')).options, [])
+  project.kind = 'git'
+  worktree = original
+  const fromHome = await menu('')
+  assert.ok((await choose(fromHome.options[0].id)).session)
+  assert.equal((await page(0)).branch, 'main')
+  await call('history.close')
+  focus = workspace
+  console.log(
+    'Folder and no-focus selection, opaque IDs, caller binding and workspace changes passed'
+  )
   const userTarget = await open()
   assert.ok(userTarget.session)
   assert.equal((await call('history.page', { cursor: 0 }, 'other')).error, 'expired')

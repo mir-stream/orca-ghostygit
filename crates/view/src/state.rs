@@ -13,15 +13,37 @@ pub struct Target {
     pub branch: String,
     pub supported: bool,
     pub checking: bool,
+    pub reason: String,
 }
 
 #[derive(Default, PartialEq, Clone, Copy)]
 pub enum Screen {
     #[default]
     Closed,
+    Repositories,
     Log,
     Files,
     Diff,
+}
+
+#[derive(Clone, Deserialize)]
+pub struct Repository {
+    pub id: String,
+    pub folder: bool,
+    pub name: String,
+    pub branch: String,
+}
+
+#[derive(Default, Deserialize)]
+pub struct Picker {
+    pub rows: Vec<Repository>,
+    pub ambiguous: bool,
+    #[serde(skip)]
+    pub visible: Vec<usize>,
+    #[serde(skip)]
+    pub selected: usize,
+    #[serde(skip)]
+    pub scroll: UniformListScrollHandle,
 }
 
 pub struct Item {
@@ -72,6 +94,8 @@ pub struct History {
     pub colors: Palette,
     pub focus: FocusHandle,
     pub target: Option<Target>,
+    pub picker: Option<Picker>,
+    pub picked: Option<Repository>,
     pub screen: Screen,
     pub log: Log,
     pub files: Files,
@@ -89,6 +113,8 @@ impl History {
             focus,
             send,
             target: None,
+            picker: None,
+            picked: None,
             screen: Screen::Closed,
             log: Log::default(),
             files: Files::default(),
@@ -102,6 +128,8 @@ impl History {
     fn reset(&mut self, error: Option<Fault>) {
         self.pending = None;
         self.error = error;
+        self.picker = None;
+        self.picked = None;
         self.screen = Screen::Closed;
         self.find = None;
         self.log = Log::default();
@@ -118,12 +146,30 @@ impl History {
             }
             "workspace" => {
                 let target = serde_wasm_bindgen::from_value::<Target>(data).ok();
-                if self.target.as_ref().map(|t| (&t.id, &t.branch))
-                    != target.as_ref().map(|t| (&t.id, &t.branch))
+                if self
+                    .target
+                    .as_ref()
+                    .zip(target.as_ref())
+                    .is_none_or(|(old, new)| {
+                        old.id != new.id
+                            || old.branch != new.branch
+                            || (old.id.is_empty() && old.name != new.name)
+                    })
                 {
                     self.reset(None);
                 }
                 self.target = target;
+            }
+            "repositories" if self.screen == Screen::Repositories => {
+                if let Ok(mut picker) = serde_wasm_bindgen::from_value::<Picker>(data) {
+                    picker.visible = (0..picker.rows.len()).collect();
+                    if !picker.rows.is_empty() {
+                        self.find = Some(Find::default());
+                    }
+                    self.picker = Some(picker);
+                } else {
+                    self.reset(Some(Fault::Invalid));
+                }
             }
             "reply" => {
                 let reply = data
@@ -152,12 +198,34 @@ impl History {
         }
     }
 
+    pub fn repositories(&mut self) {
+        self.reset(None);
+        self.screen = Screen::Repositories;
+        self.dispatch(serde_json::json!({"op":"repositories"}).to_string());
+    }
+
     pub fn open(&mut self) {
-        let Some(target) = self.target.as_ref().filter(|t| t.supported) else {
+        let picked = if self.screen == Screen::Repositories {
+            let Some(picker) = self.picker.as_ref() else {
+                return;
+            };
+            let Some(&row) = picker.visible.get(picker.selected) else {
+                return;
+            };
+            Some(picker.rows[row].clone())
+        } else {
+            self.picked.clone()
+        };
+        let Some(id) = picked
+            .as_ref()
+            .map(|row| &row.id)
+            .or_else(|| self.target.as_ref().filter(|t| t.supported).map(|t| &t.id))
+        else {
             return;
         };
-        let message = serde_json::json!({"op":"open", "workspace":target.id}).to_string();
+        let message = serde_json::json!({"op":"open", "workspace":id}).to_string();
         self.reset(None);
+        self.picked = picked;
         self.pending = Some(Request::Page { cursor: 0 });
         self.dispatch(message);
     }
@@ -250,7 +318,7 @@ impl History {
                 self.files = Files::default();
                 self.screen = Screen::Log;
             }
-            Screen::Log | Screen::Closed => self.close(),
+            Screen::Log | Screen::Closed | Screen::Repositories => self.close(),
         }
     }
 
@@ -267,7 +335,7 @@ impl History {
                 file: self.files.selected,
                 cursor,
             }),
-            Screen::Closed => None,
+            Screen::Closed | Screen::Repositories => None,
         }
     }
 

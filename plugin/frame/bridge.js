@@ -8,9 +8,12 @@ const methods = {
 export function connect(orca, update) {
   let session
   let current
+  let listing
   let observation = 0
 
   function stop(cancel = false) {
+    listing?.abort()
+    listing = undefined
     const old = session
     session = undefined
     if (!old) return
@@ -25,13 +28,22 @@ export function connect(orca, update) {
 
   function show(target) {
     const clean = (text) =>
-      text.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/gu, '�')
+      text
+        .replace(/[\ufe0e\ufe0f]/gu, '')
+        .replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/gu, '�')
     const { id, name, project, branch, supported, checking } = target
     const label =
       project && name && name !== branch && name !== project
         ? project + ' / ' + name
         : project || name
-    update('workspace', { id, branch: clean(branch), name: clean(label), supported, checking })
+    update('workspace', {
+      id,
+      branch: clean(branch),
+      name: clean(label),
+      supported,
+      checking,
+      reason: target.reason
+    })
   }
 
   async function identify(target) {
@@ -45,10 +57,11 @@ export function connect(orca, update) {
       if (current !== target) return
       if (result?.generation !== generation || result.id !== 1 || result.v !== 1) throw Error()
       if (typeof result.project === 'string') target.project = result.project
-      target.supported = !['changed', 'unsupported'].includes(result.error)
+      if (result.reason) target.reason = result.reason
+      target.supported = Boolean(target.id) && !result.reason && !result.error
     } catch {
       // Opening always revalidates the identity, even if this optional label request failed.
-      target.supported = true
+      target.supported = Boolean(target.id)
     }
     if (current === target) {
       target.checking = false
@@ -60,12 +73,20 @@ export function connect(orca, update) {
     observation++
     const id = context?.workspaceId ?? ''
     const local = /^identity:wt2:local:[^:/\\\s]+$/.test(id)
+    const checking = local || Boolean(context && !id)
     const target = {
-      id: local ? id : '',
+      id,
+      reason: !context
+        ? 'empty'
+        : id.startsWith('folder:')
+          ? 'folder'
+          : !local && id.startsWith('identity:wt2:')
+            ? 'remote'
+            : 'unverified',
       name: context?.displayName ?? '',
       branch: context?.branch ?? '',
       supported: false,
-      checking: local
+      checking
     }
     if (
       current &&
@@ -74,10 +95,10 @@ export function connect(orca, update) {
       current.branch === target.branch
     )
       return
-    if (current?.id !== target.id || current?.branch !== target.branch) stop()
+    if (current?.id !== target.id || current?.branch !== target.branch || !id) stop()
     current = target
     show(target)
-    if (local) void identify(target)
+    if (checking) void identify(target)
   }
 
   async function verify(state) {
@@ -88,14 +109,38 @@ export function connect(orca, update) {
     )
     if (session !== state) return false
     if (
-      context?.workspaceId !== state.expected ||
+      (context?.workspaceId ?? '') !== state.expected ||
       current?.id !== state.expected ||
-      (context.branch ?? '') !== current.branch
+      (context?.branch ?? '') !== current.branch ||
+      (!state.expected && (context?.displayName ?? '') !== current.name)
     ) {
       observe(context)
       return false
     }
     return true
+  }
+
+  async function listRepositories() {
+    stop()
+    const controller = new AbortController()
+    listing = controller
+    const generation = crypto.randomUUID()
+    try {
+      const result = await orca.plugin.request(
+        'history.repositories',
+        { v: 1, generation, id: 1, workspace: current?.id ?? '' },
+        { signal: controller.signal, timeoutMs: 10000 }
+      )
+      if (listing !== controller) return
+      if (result?.generation !== generation || result.id !== 1 || result.v !== 1) throw Error()
+      if (result.error) return update('fault', result.error)
+      if (!Array.isArray(result.options) || result.options.length > 500) throw Error()
+      update('repositories', { rows: result.options, ambiguous: result.ambiguous })
+    } catch {
+      if (listing === controller) update('fault', 'unavailable')
+    } finally {
+      if (listing === controller) listing = undefined
+    }
   }
 
   async function call(state, name, params) {
@@ -141,6 +186,7 @@ export function connect(orca, update) {
   async function dispatch(action) {
     let state = session
     try {
+      if (action.op === 'repositories') return listRepositories()
       if (action.op === 'close' || action.op === 'cancel') {
         stop(action.op === 'cancel')
         return
@@ -162,18 +208,19 @@ export function connect(orca, update) {
       }
       if (action.op === 'open') {
         stop()
-        if (!current?.supported || current.id !== action.workspace) {
+        const direct = current?.supported && current.id === action.workspace
+        if (!current || (!direct && !action.workspace.startsWith('pick:'))) {
           update('fault', 'changed')
           return
         }
         state = session = {
           id: 0,
-          expected: action.workspace,
+          expected: current.id,
           generation: crypto.randomUUID(),
           controller: new AbortController()
         }
         if (!(await verify(state))) return
-        const opened = await call(state, 'history.open', { workspace: state.expected })
+        const opened = await call(state, 'history.open', { workspace: action.workspace })
         if (!opened || state !== session) return
         state.token = opened.session
         void watch(state)

@@ -58,38 +58,43 @@ impl History {
         .h(px(16.))
         .w(px(1.))
         .flex_shrink_0();
-        bar.child(
-            line()
-                .flex_1()
-                .min_w(px(0.))
-                .h(px(29.))
-                .rounded_md()
-                .border_1()
-                .border_color(p.muted)
-                .overflow_hidden()
-                .px_2()
-                .child(
-                    div()
-                        .min_w(px(0.))
-                        .truncate()
-                        .text_ellipsis_start()
-                        .child(before),
-                )
-                .when(!selected.is_empty(), |s| {
-                    s.child(label().bg(p.active).text_color(p.active_fg).child(selected))
-                })
-                .child(caret)
-                .child(label().child(after))
-                .when(field.text.is_empty(), |s| {
-                    s.child(
-                        label()
-                            .pl_1()
-                            .text_color(p.muted)
-                            .child("Find in loaded commits"),
+        let bar =
+            bar.child(
+                line()
+                    .flex_1()
+                    .min_w(px(0.))
+                    .h(px(29.))
+                    .rounded_md()
+                    .border_1()
+                    .border_color(p.muted)
+                    .overflow_hidden()
+                    .px_2()
+                    .child(
+                        div()
+                            .min_w(px(0.))
+                            .truncate()
+                            .text_ellipsis_start()
+                            .child(before),
                     )
-                }),
-        )
-        .when(field.miss, |s| {
+                    .when(!selected.is_empty(), |s| {
+                        s.child(label().bg(p.active).text_color(p.active_fg).child(selected))
+                    })
+                    .child(caret)
+                    .child(label().child(after))
+                    .when(field.text.is_empty(), |s| {
+                        s.child(label().pl_1().text_color(p.muted).child(
+                            if self.picker.is_some() {
+                                "Search repositories or branches"
+                            } else {
+                                "Find in loaded commits"
+                            },
+                        ))
+                    }),
+            );
+        if self.picker.is_some() {
+            return bar;
+        }
+        bar.when(field.miss, |s| {
             s.child(label().text_color(p.muted).child("No match"))
         })
         .child(
@@ -122,6 +127,21 @@ impl History {
     fn find_next(&mut self, advance: bool, cx: &mut Context<Self>) {
         let Some(field) = &self.find else { return };
         let text = String::from_utf16_lossy(&field.text).trim().to_lowercase();
+        if let Some(picker) = self.picker.as_mut() {
+            picker.visible = picker
+                .rows
+                .iter()
+                .enumerate()
+                .filter(|(_, r)| {
+                    r.name.to_lowercase().contains(&text) || r.branch.to_lowercase().contains(&text)
+                })
+                .map(|(i, _)| i)
+                .collect();
+            picker.selected = 0;
+            self.select(0, cx);
+            cx.notify();
+            return;
+        }
         let total = self.log.rows.len();
         if total == 0 {
             return;
@@ -161,6 +181,17 @@ impl History {
         match event.keystroke.key.as_str() {
             "a" if mods.secondary(cx) => field.selection = 0..field.text.len(),
             _ if mods.modified() => return,
+            "escape" if self.picker.is_some() => self.close(),
+            "enter" if self.picker.is_some() => self.open(),
+            "up" | "down" if self.picker.is_some() => {
+                let selected = self.picker.as_ref().unwrap().selected;
+                let row = if event.keystroke.key == "up" {
+                    selected.saturating_sub(1)
+                } else {
+                    selected + 1
+                };
+                self.select(row, cx);
+            }
             "escape" => self.find = None,
             "enter" => self.find_next(true, cx),
             "backspace" | "delete" => {

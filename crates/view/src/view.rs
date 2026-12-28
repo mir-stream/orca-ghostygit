@@ -1,6 +1,7 @@
 mod detail;
 mod find;
 mod github;
+mod repositories;
 pub(crate) use find::Find;
 
 use crate::{History, Palette, state::Screen};
@@ -55,6 +56,12 @@ impl Render for Hint {
 impl History {
     fn select(&mut self, row: usize, cx: &mut Context<Self>) {
         let (selected, count, scroll) = match self.screen {
+            Screen::Repositories => {
+                let Some(picker) = self.picker.as_mut().filter(|p| !p.visible.is_empty()) else {
+                    return;
+                };
+                (&mut picker.selected, picker.visible.len(), &picker.scroll)
+            }
             Screen::Log => (
                 &mut self.log.selected,
                 self.log.rows.len(),
@@ -93,7 +100,10 @@ impl History {
             _ if self.pending.is_some() => return,
             "/" if self.screen == Screen::Log => self.find = Some(Find::default()),
             "enter" => match self.screen {
-                Screen::Closed => self.open(),
+                Screen::Closed if !self.target.as_ref().is_some_and(|t| t.supported) => {
+                    self.repositories()
+                }
+                Screen::Closed | Screen::Repositories => self.open(),
                 Screen::Log => self.show_files(row),
                 Screen::Files => self.show_diff(row),
                 Screen::Diff => self.more(),
@@ -104,6 +114,7 @@ impl History {
             {
                 self.check_github()
             }
+            "r" if self.screen == Screen::Closed => self.repositories(),
             "m" => self.more(),
             _ if self.screen == Screen::Diff => {
                 if !self.scroll_diff(key, window) {
@@ -126,13 +137,23 @@ impl History {
     fn landing(&self, cx: &mut Context<Self>) -> Div {
         let p = self.colors;
         let target = self.target.as_ref();
-        let name = target.map(|t| t.name.as_str()).filter(|s| !s.is_empty());
-        let branch = target.map(|t| t.branch.as_str()).unwrap_or_default();
-        let can_open = target.is_some_and(|t| t.supported);
+        let name = self
+            .picked
+            .as_ref()
+            .map(|row| row.name.as_str())
+            .or_else(|| target.map(|t| t.name.as_str()))
+            .filter(|s| !s.is_empty());
+        let branch = self
+            .picked
+            .as_ref()
+            .map(|row| row.branch.as_str())
+            .or_else(|| target.map(|t| t.branch.as_str()))
+            .unwrap_or_default();
+        let can_open = self.picked.is_some() || target.is_some_and(|t| t.supported);
         let loading = self.pending.is_some();
         let message = match self.error {
             Some(Fault::Changed) => {
-                "The workspace or Git references changed. Open history again to refresh."
+                "The workspace or Git references changed. Choose a repository or reopen history."
             }
             Some(Fault::Git) => "Could not read this repository. Check Git and the local worktree.",
             Some(Fault::GitVersion) => "This panel requires Git 2.45 or later.",
@@ -153,7 +174,20 @@ impl History {
             Some(Fault::Cancelled) => "The request was cancelled.",
             None if loading => "Reading local history…",
             None if target.is_none_or(|t| t.checking) => "Checking the active workspace…",
-            None if !can_open => "Select a local Git worktree in Orca to browse its commits.",
+            None if !can_open => match target.map(|t| t.reason.as_str()) {
+                Some("folder") => {
+                    "This is a folder workspace. Choose a local Git repository to view its commits."
+                }
+                Some("remote") => {
+                    "This workspace is on another host. Choose a local checkout to browse its history."
+                }
+                Some("empty") => {
+                    "Choose a local Git repository to browse its commits and file changes."
+                }
+                _ => {
+                    "Orca could not identify a local Git worktree here. Choose a repository to continue."
+                }
+            },
             None => {
                 "Browse commits and file changes with local Git. Only open repositories you trust."
             }
@@ -198,28 +232,36 @@ impl History {
                     )
                     .when(can_open, |s| {
                         s.child(
-                            line().pt_2().child(
-                                div()
-                                    .id("open-or-cancel")
-                                    .cursor_pointer()
-                                    .rounded_md()
-                                    .text_size(px(12.))
-                                    .bg(p.primary)
-                                    .text_color(p.on_primary)
-                                    .px_3()
-                                    .py_2()
-                                    .hover(|s| s.opacity(0.9))
-                                    .child(if loading { "Cancel" } else { "Open history" })
-                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                        if loading {
-                                            this.close()
-                                        } else {
-                                            this.open()
-                                        }
-                                        cx.notify();
-                                    })),
-                            ),
+                            line()
+                                .pt_2()
+                                .child(
+                                    div()
+                                        .id("open-or-cancel")
+                                        .cursor_pointer()
+                                        .rounded_md()
+                                        .text_size(px(12.))
+                                        .bg(p.primary)
+                                        .text_color(p.on_primary)
+                                        .px_3()
+                                        .py_2()
+                                        .hover(|s| s.opacity(0.9))
+                                        .child(if loading { "Cancel" } else { "Open history" })
+                                        .on_click(cx.listener(move |this, _, _, cx| {
+                                            if loading {
+                                                this.close()
+                                            } else {
+                                                this.open()
+                                            }
+                                            cx.notify();
+                                        })),
+                                )
+                                .when(!loading, |row| {
+                                    row.gap_1().child(self.choose_button(false, cx))
+                                }),
                         )
+                    })
+                    .when(!can_open && target.is_some_and(|t| !t.checking), |s| {
+                        s.child(line().pt_2().child(self.choose_button(true, cx)))
                     }),
             )
     }
@@ -242,9 +284,10 @@ impl History {
             "← History"
         };
         let target = self
-            .target
+            .picked
             .as_ref()
-            .map(|t| t.name.clone())
+            .map(|row| row.name.clone())
+            .or_else(|| self.target.as_ref().map(|t| t.name.clone()))
             .unwrap_or_default();
         let branch = if self.log.branch.is_empty() {
             "Detached HEAD"
@@ -464,6 +507,9 @@ impl Render for History {
             .text_size(px(13.))
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::key));
+        if self.screen == Screen::Repositories {
+            return root.child(self.repository_picker(cx));
+        }
         if self.screen == Screen::Closed {
             return root.child(self.landing(cx));
         }
@@ -481,7 +527,7 @@ impl Render for History {
             }
             Screen::Files => body.child(self.file_list(cx).w_full()),
             Screen::Diff => body.child(self.preview(width, cx)),
-            Screen::Closed => unreachable!(),
+            Screen::Closed | Screen::Repositories => unreachable!(),
         };
         root.child(self.toolbar(width, cx))
             .child(body)
